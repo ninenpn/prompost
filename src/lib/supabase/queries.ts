@@ -508,8 +508,20 @@ const TASK_LITE_COLUMNS = TASK_COLUMNS.split(",")
 export async function listTasksLite(): Promise<Task[]> {
   return memo("listTasksLite", async () => {
     const withMark: string = `${TASK_LITE_COLUMNS}, has_script`;
-    let res: { data: unknown; error: unknown } = await supabase().from("tasks").select(withMark).order("scheduled_date", { ascending: true });
-    if (res.error) res = await supabase().from("tasks").select(TASK_LITE_COLUMNS).order("scheduled_date", { ascending: true }); // before migration 0051
+    // the database hands back at most 1000 rows per request: read page by page, or the
+    // newest clips (latest dates sort last) silently go missing once there are > 1000
+    const PAGE = 1000;
+    const readAll = async (cols: string) => {
+      const rows: unknown[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase().from("tasks").select(cols).order("scheduled_date", { ascending: true }).order("id", { ascending: true }).range(from, from + PAGE - 1);
+        if (error) return { data: null, error };
+        rows.push(...((data as unknown[]) ?? []));
+        if (!data || data.length < PAGE) return { data: rows, error: null };
+      }
+    };
+    let res: { data: unknown; error: unknown } = await readAll(withMark);
+    if (res.error) res = await readAll(TASK_LITE_COLUMNS); // before migration 0051
     if (res.error) throw res.error;
     return (res.data as (TaskRow & { has_script?: boolean })[]).map((r) => ({
       ...fromTaskRow({ ...r, script_text: null, notes: null, shots: [], equipment: [] }),

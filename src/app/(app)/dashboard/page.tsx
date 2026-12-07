@@ -31,7 +31,7 @@ import {
   updateTaskRow,
 } from "@/lib/supabase/queries";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { STAGES } from "@/lib/workflow";
+import { STAGES, isStage } from "@/lib/workflow";
 import { queueTaskEdit } from "@/lib/offline/queue";
 import type { Client, Staff, Task, TaskStatus, Team } from "@/lib/types";
 
@@ -50,6 +50,20 @@ function readSavedFilters(): {
   } catch {
     return {};
   }
+}
+
+// Chips besides the plain stages: the same "ต้องแก้" / "รอส่ง Drive" piles the editors see
+// on their own screen, so the team can follow those clips here too.
+const EXTRA_CHIPS = [
+  { key: "_revise", label: "ต้องแก้" },
+  { key: "_drive", label: "รอส่ง Drive" },
+];
+function inStageChip(t: Task, key: string) {
+  if (key === "_revise") return t.type === "edit" && (t.revisionCount ?? 0) > 0;
+  if (key === "_drive") return t.type === "approved" && !t.finalUrl?.trim();
+  // clips in a stage this screen doesn't know (old/custom names) count as "อื่นๆ", never vanish
+  if (key === "other") return t.type === "other" || !isStage(t.type);
+  return t.type === key;
 }
 
 export default function DashboardPage() {
@@ -134,7 +148,7 @@ function DashboardPageInner() {
 
   const visibleTasks = useMemo(() => {
     let filtered = scopeTasks;
-    if (stageFilter) filtered = filtered.filter((t) => t.type === stageFilter);
+    if (stageFilter) filtered = filtered.filter((t) => inStageChip(t, stageFilter));
     const clientName = (id: string) => clients.find((c) => c.id === id)?.name ?? "";
     const sorted = [...filtered].sort((a, b) => {
       switch (sortBy) {
@@ -221,15 +235,33 @@ function DashboardPageInner() {
     }
     setTasks(await listTasksLite());
     setBulkOpen(false);
-    setToast("สำเร็จ");
+    setToast(clientFilter.length && !clientFilter.includes(values.clientId) ? "เพิ่มแล้ว — แต่ตัวกรองลูกค้าที่เลือกอยู่ซ่อนงานเหล่านี้ไว้" : "สำเร็จ");
   }
 
   async function handleSave(values: TaskFormValues) {
-    const created = await createTaskRow(values);
+    let created: Task;
+    try {
+      created = await createTaskRow(values);
+    } catch (e) {
+      window.alert(`เพิ่มงานไม่สำเร็จ: ${e instanceof Error ? e.message : "ลองใหม่อีกครั้ง"}`);
+      return;
+    }
     announceChanges(null, created);
     setTasks((prev) => [created, ...prev]);
     setCreating(false);
-    setToast("สำเร็จ");
+    setToast(hiddenByFilters(created) ? "เพิ่มแล้ว — แต่ตัวกรองที่เลือกอยู่ซ่อนงานนี้ไว้ (กด \"ทั้งหมด\" / ล้างตัวกรอง เพื่อดู)" : "สำเร็จ");
+  }
+
+  // a new clip that the current filters would hide (it looked like it "didn't save")
+  function hiddenByFilters(t: Task) {
+    if (clientFilter.length && !clientFilter.includes(t.clientId)) return true;
+    if (stageFilter && !inStageChip(t, stageFilter)) return true;
+    if (view === "mine") {
+      const myClients = new Set(clients.filter((c) => c.managerId === auth.staffId).map((c) => c.id));
+      return !(t.assigneeId === auth.staffId || t.shotById === auth.staffId || myClients.has(t.clientId));
+    }
+    if (staffFilter && t.assigneeId !== staffFilter) return true;
+    return Boolean(teamFilter);
   }
 
   function toggleSelect(id: string) {
@@ -299,7 +331,7 @@ function DashboardPageInner() {
       <Topbar title="แดชบอร์ด" subtitle="ภาพรวมงานและลูกค้าทั้งหมด" />
 
       <div className="flex-1 space-y-4 p-4 sm:space-y-6 sm:p-6">
-        <ClientUpdates tasks={tasks} clients={clients} staff={staff} />
+        <ClientUpdates tasks={scopeTasks} clients={clients} staff={staff} active={stageFilter} onPick={setStageFilter} />
         <div className="flex justify-end">
           <DigestCopyButton />
         </div>
@@ -354,9 +386,9 @@ function DashboardPageInner() {
           >
             ทั้งหมด {scopeTasks.length}
           </button>
-          {STAGES.map((st) => {
-            const n = scopeTasks.filter((t) => t.type === st.key).length;
-            if (n === 0 && st.key === "other") return null;
+          {[...STAGES, ...EXTRA_CHIPS].map((st) => {
+            const n = scopeTasks.filter((t) => inStageChip(t, st.key)).length;
+            if (n === 0 && (st.key === "other" || st.key.startsWith("_"))) return null;
             return (
               <button
                 key={st.key}

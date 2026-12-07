@@ -81,6 +81,8 @@ export function BulkTaskModal({
         dueDate,
         set,
       });
+    } catch (e) {
+      window.alert(`เพิ่มงานไม่สำเร็จ: ${e instanceof Error ? e.message : "ลองใหม่อีกครั้ง"}`);
     } finally {
       setSaving(false);
     }

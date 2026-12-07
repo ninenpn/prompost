@@ -5,7 +5,7 @@ import { CheckCircle2 } from "lucide-react";
 
 export function Toast({ message, onDone }: { message: string; onDone: () => void }) {
   useEffect(() => {
-    const t = setTimeout(onDone, 1600);
+    const t = setTimeout(onDone, message.length > 30 ? 4500 : 1600);
     return () => clearTimeout(t);
   }, [message, onDone]);
 

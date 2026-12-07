@@ -7,6 +7,13 @@ import Link from "@/components/ui/Link";
 import { Pencil, Trash2, ChevronUp, ChevronDown, ChevronsUpDown, ScrollText } from "lucide-react";
 import { TaskLinkButton } from "@/components/dashboard/TaskLinkButton";
 import { statusLabel, statusesFor } from "@/lib/workflow";
+
+// the status pill says what the editors see on their screen too (แก้รอบ N / รอส่ง Drive)
+function taskStatusText(t: Task) {
+  if (t.type === "edit" && (t.revisionCount ?? 0) > 0 && t.status !== "done") return `ต้องแก้ (รอบ ${t.revisionCount})`;
+  if (t.type === "approved" && !t.finalUrl?.trim()) return "รอส่ง Drive";
+  return statusLabel(t.type, t.status);
+}
 import { isStem, pillClass, stemFromBg } from "@/lib/colors";
 import { useTaskSettings } from "@/lib/useTaskSettings";
 import type { Client, Staff, Task, TaskStatus } from "@/lib/types";
@@ -288,7 +295,7 @@ export function TaskTable({
                   onChange={(v) => onUpdateTask(task.id, { type: v })}
                 />
                 <PillSelect
-                  label={statusLabel(task.type, task.status)}
+                  label={taskStatusText(task)}
                   color={statusColor(task.status)}
                   value={task.status}
                   options={statusOptionsFor(task.type)}
@@ -396,7 +403,7 @@ export function TaskTable({
                   </td>
                   <td className="px-5 py-3">
                     <PillSelect
-                      label={statusLabel(task.type, task.status)}
+                      label={taskStatusText(task)}
                       color={statusColor(task.status)}
                       value={task.status}
                       options={statusOptionsFor(task.type)}
