@@ -13,7 +13,7 @@ export async function loadPortalClient(clientKey: string) {
   ]);
   const logo = (ci?.logo_url as string | null) || (client.brand_images as string[] | null)?.[0] || "";
   const badges = {
-    review: (counts ?? []).filter((t) => t.type === "pending").length,
+    profile: (counts ?? []).filter((t) => t.type === "pending").length, // clips waiting for the client, shown on the home tab
     plan: (counts ?? []).filter((t) => t.type === "plan").length,
   };
   // other businesses of the same customer: the link shows a switcher between them

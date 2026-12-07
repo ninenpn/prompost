@@ -1,10 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Check, ExternalLink, Film, X } from "lucide-react";
 import { SOCIAL_LABEL, drivePreview, driveThumb, socialEmbed, socialKind } from "@/lib/drive";
 
-export type DriveClip = { id: string; title: string; subtitle?: string; finalUrl: string | null; coverUrl: string | null; note?: string; posted?: boolean; postDate?: string | null; postBy?: string | null };
+export type ClipBadge = { label: string; tone: "amber" | "sky" | "rose" | "gray" | "emerald" };
+export type DriveClip = {
+  id: string; title: string; subtitle?: string; finalUrl: string | null; coverUrl: string | null; note?: string; posted?: boolean; postDate?: string | null; postBy?: string | null;
+  // client-link overview: where the clip is now, a draft to watch before the Drive file
+  // exists, and (for clips waiting on the client) the review screen to open
+  badge?: ClipBadge; draftUrl?: string | null; reviewHref?: string;
+};
+const BADGE: Record<ClipBadge["tone"], string> = {
+  amber: "bg-amber-400 text-gray-900",
+  sky: "bg-sky-500 text-white",
+  rose: "bg-rose-500 text-white",
+  gray: "bg-gray-700/90 text-white",
+  emerald: "bg-emerald-500 text-white",
+};
 
 const TILE: Record<"tiktok" | "facebook" | "instagram" | "youtube", string> = {
   tiktok: "from-gray-900 to-pink-600",
@@ -17,6 +31,7 @@ const withScheme = (u: string) => (u.startsWith("http") ? u : `https://${u}`);
 // Instagram-style grid of finished clips. Tapping one plays it right here (Drive's
 // player) with an "open in Drive" button (downloads happen in Drive).
 export function DriveGrid({ clips, postApi }: { clips: DriveClip[]; postApi?: { clientKey: string } }) {
+  const router = useRouter();
   const [open, setOpen] = useState<DriveClip | null>(null);
   const [dates, setDates] = useState<Record<string, string | null>>({});
   const [saving, setSaving] = useState(false);
@@ -63,6 +78,11 @@ export function DriveGrid({ clips, postApi }: { clips: DriveClip[]; postApi?: { 
     }
   }
   const socialOf = open ? socialKind(open.finalUrl) : undefined;
+  const watchDraft = Boolean(open && !open.finalUrl && open.draftUrl);
+  const tap = (t: DriveClip) => {
+    if (t.reviewHref) return router.push(t.reviewHref);
+    if (t.finalUrl || t.draftUrl) setOpen(t);
+  };
   const preview = open ? (drivePreview(open.finalUrl) ?? socialEmbed(open.finalUrl) ?? social[open.id]?.embed ?? undefined) : undefined;
 
   return (
@@ -71,15 +91,20 @@ export function DriveGrid({ clips, postApi }: { clips: DriveClip[]; postApi?: { 
         {clips.map((t) => {
           const thumb = t.coverUrl || driveThumb(t.finalUrl) || social[t.id]?.thumb;
           return (
-            <button key={t.id} onClick={() => t.finalUrl && setOpen(t)} disabled={!t.finalUrl} className="relative block aspect-[9/16] overflow-hidden bg-gray-200 text-left">
+            <button key={t.id} onClick={() => tap(t)} disabled={!t.finalUrl && !t.draftUrl && !t.reviewHref} className="relative block aspect-[9/16] overflow-hidden bg-gray-200 text-left">
               {thumb ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={thumb} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+              ) : t.draftUrl ? (
+                <video src={`${t.draftUrl}#t=0.5`} preload="metadata" muted playsInline className="pointer-events-none h-full w-full bg-gray-800 object-cover" />
               ) : (
                 <span className={`flex h-full w-full flex-col items-center justify-center gap-1 ${socialKind(t.finalUrl) ? `bg-gradient-to-br ${TILE[socialKind(t.finalUrl)!]} text-white` : "text-gray-300"}`}>
                   <Film size={26} />
                   {socialKind(t.finalUrl) && <span className="text-xs font-bold tracking-wide">{SOCIAL_LABEL[socialKind(t.finalUrl)!]}</span>}
                 </span>
+              )}
+              {t.badge && !isPosted(t) && (
+                <span className={`absolute left-1.5 top-1.5 max-w-[calc(100%-0.75rem)] truncate rounded-full px-1.5 py-0.5 text-[9px] font-semibold shadow ${BADGE[t.badge.tone]}`}>{t.badge.label}</span>
               )}
               {isPosted(t) && (
                 <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow ring-1 ring-white/70" title="โพสแล้ว">
@@ -87,14 +112,14 @@ export function DriveGrid({ clips, postApi }: { clips: DriveClip[]; postApi?: { 
                 </span>
               )}
               {!isPosted(t) && postOf(t) && (
-                <span className="absolute left-1.5 top-1.5 rounded-full bg-sky-600/90 px-1.5 py-0.5 text-[9px] font-semibold text-white">
+                <span className="absolute bottom-12 left-1.5 rounded-full bg-sky-600/90 px-1.5 py-0.5 text-[9px] font-semibold text-white">
                   โพส {new Date(postOf(t)!).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}
                 </span>
               )}
               <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-1.5 pb-1.5 pt-6">
                 {t.subtitle && <span className="block truncate text-[10px] font-semibold text-white">{t.subtitle}</span>}
                 <span className="block truncate text-[10px] text-white">{t.title}</span>
-                <span className="block text-[10px] text-white/70">{t.note ?? (t.finalUrl ? "แตะเพื่อเล่น" : "กำลังเตรียมไฟล์")}</span>
+                <span className="block text-[10px] text-white/70">{t.note ?? (t.reviewHref ? "แตะเพื่อตรวจ" : t.finalUrl || t.draftUrl ? "แตะเพื่อเล่น" : "กำลังเตรียมไฟล์")}</span>
               </span>
             </button>
           );
@@ -108,12 +133,19 @@ export function DriveGrid({ clips, postApi }: { clips: DriveClip[]; postApi?: { 
             <p className="min-w-0 flex-1 truncate text-sm font-semibold">{open.title}</p>
           </div>
           <div className="min-h-0 flex-1">
-            {preview ? (
+            {watchDraft ? (
+              <video src={open.draftUrl!} className="h-full w-full object-contain" controls autoPlay playsInline controlsList="nodownload noplaybackrate" disablePictureInPicture onContextMenu={(e) => e.preventDefault()} />
+            ) : preview ? (
               <iframe src={preview} className="h-full w-full" allow="autoplay; fullscreen" allowFullScreen title={open.title} />
             ) : (
               <p className="p-6 text-center text-sm text-white/70">{socialOf ? `ลิงก์ ${SOCIAL_LABEL[socialOf]} นี้เล่นในหน้านี้ไม่ได้` : "ลิงก์นี้ไม่ใช่ไฟล์ Google Drive"} — เปิดดูจากปุ่มด้านล่าง</p>
             )}
           </div>
+          {watchDraft && (
+            <p className="mx-3 mt-3 rounded-xl bg-sky-500/20 px-3 py-2.5 text-center text-xs text-sky-100">
+              คลิปนี้อนุมัติแล้ว · ทีมงานกำลังอัปไฟล์ Final ขึ้น Drive — พร้อมเมื่อไหร่จะมีปุ่ม “เปิดใน Drive” ให้โหลดตรงนี้
+            </p>
+          )}
           {postApi && !isPosted(open) && (
             <div className="mx-3 mb-2 flex flex-wrap items-center gap-2 rounded-xl bg-white/10 px-3 py-2 text-xs text-white">
               <span className="font-semibold">วันที่จะโพส</span>
@@ -127,8 +159,8 @@ export function DriveGrid({ clips, postApi }: { clips: DriveClip[]; postApi?: { 
               <span className="text-white/60">{postOf(open) ? "ทีมงานเห็นวันนี้แล้ว" : "ยังไม่ได้ตั้ง (ลูกค้าตั้งวันเองได้)"}</span>
             </div>
           )}
-          <div className="grid grid-cols-1 gap-2 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
-            <a href={withScheme(open.finalUrl!)} target="_blank" rel="noreferrer" onClick={() => postApi && !isPosted(open) && setAsking(open.id)} className="flex items-center justify-center gap-1.5 rounded-xl bg-white py-3 text-sm font-semibold text-gray-900"><ExternalLink size={16} /> {socialOf ? `เปิดใน ${SOCIAL_LABEL[socialOf]}` : "เปิดใน Drive"}</a>
+          <div className={`grid grid-cols-1 gap-2 px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 ${watchDraft ? "hidden" : ""}`}>
+            {open.finalUrl && <a href={withScheme(open.finalUrl)} target="_blank" rel="noreferrer" onClick={() => postApi && !isPosted(open) && setAsking(open.id)} className="flex items-center justify-center gap-1.5 rounded-xl bg-white py-3 text-sm font-semibold text-gray-900"><ExternalLink size={16} /> {socialOf ? `เปิดใน ${SOCIAL_LABEL[socialOf]}` : "เปิดใน Drive"}</a>}
           </div>
           {postApi && asking === open.id && !isPosted(open) && (
             <div className="mx-3 mb-3 rounded-2xl bg-white p-4 text-gray-900">
@@ -140,7 +172,7 @@ export function DriveGrid({ clips, postApi }: { clips: DriveClip[]; postApi?: { 
               </div>
             </div>
           )}
-          <p className="pb-3 text-center text-[11px] text-white/40">{socialOf ? "ถ้าเล่นไม่ได้ โพสต์ต้องตั้งเป็นสาธารณะ" : "ถ้าเล่นไม่ได้ ไฟล์ใน Drive ต้องตั้งเป็น “ทุกคนที่มีลิงก์ดูได้”"}</p>
+          <p className={`pb-3 text-center text-[11px] text-white/40 ${watchDraft ? "hidden" : ""}`}>{socialOf ? "ถ้าเล่นไม่ได้ โพสต์ต้องตั้งเป็นสาธารณะ" : "ถ้าเล่นไม่ได้ ไฟล์ใน Drive ต้องตั้งเป็น “ทุกคนที่มีลิงก์ดูได้”"}</p>
         </div>
       )}
     </>

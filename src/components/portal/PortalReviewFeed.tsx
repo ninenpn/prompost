@@ -18,7 +18,10 @@ export function PortalReviewFeed({ clientKey }: { clientKey: string }) {
       const res = await fetch(`/api/portal/drafts?clientKey=${encodeURIComponent(clientKey)}`, { cache: "no-store" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? String(res.status));
-      setItems(data.items);
+      // opened from a clip on the home grid (?clip=…): start the feed at that clip
+      const first = new URLSearchParams(window.location.search).get("clip");
+      const list: FeedItem[] = data.items;
+      setItems(first ? [...list.filter((i) => i.taskId === first), ...list.filter((i) => i.taskId !== first)] : list);
       setSent(data.sent ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "โหลดไม่สำเร็จ");
@@ -75,7 +78,7 @@ export function PortalReviewFeed({ clientKey }: { clientKey: string }) {
         <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-white/70">
           <Inbox size={36} />
           <p className="text-sm">ไม่มีคลิปรอคุณตรวจตอนนี้</p>
-          <p className="text-xs text-white/40">เมื่อทีมงานส่งคลิปมาให้ตรวจ จะขึ้นที่หน้านี้</p>
+          <p className="text-xs text-white/40">ดูสถานะคลิปทั้งหมดได้ที่หน้าโปรไฟล์ (แถบด้านล่าง)</p>
         </div>
       ) : (
         <ReviewFeed items={items} variant="client" onPass={pass} onComment={comment} onRevise={revise} onDeleteComment={removeNote} />
