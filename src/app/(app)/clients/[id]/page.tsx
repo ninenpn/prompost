@@ -30,7 +30,7 @@ import {
   listTasksForClient,
   type ContentSet,
 } from "@/lib/supabase/queries";
-import { ClientTaskBoard } from "@/components/clients/ClientTaskBoard";
+import { ClientTaskTable } from "@/components/clients/ClientTaskTable";
 import { SUMMARY_GROUPS } from "@/lib/workflow";
 import type { Client, Queue, Staff, Task } from "@/lib/types";
 
@@ -83,7 +83,13 @@ export default function ClientContentDashboardPage() {
   }, []);
 
   async function handleSave(values: TaskFormValues) {
-    const created = await createTaskRow(values);
+    let created: Task;
+    try {
+      created = await createTaskRow(values);
+    } catch (e) {
+      window.alert(`เพิ่มงานไม่สำเร็จ: ${e instanceof Error ? e.message : "ลองใหม่อีกครั้ง"}`);
+      return;
+    }
     setTasks((prev) => [created, ...prev]);
     setCreating(false);
     setToast("สำเร็จ");
@@ -196,16 +202,20 @@ export default function ClientContentDashboardPage() {
               กำลังกรอง{queueFilter ? ` · ${queues.find((q) => q.id === queueFilter)?.name ?? "คิว"}` : ""}{stagePick ? ` · ${SUMMARY_GROUPS.find((g) => g.key === stagePick)?.label ?? ""}` : ""} ✕ ล้างตัวกรอง
             </button>
           )}
-          <ClientTaskBoard
+          <ClientTaskTable
             client={client}
             tasks={shownTasks}
             queues={queueFilter ? queues.filter((q) => q.id === queueFilter) : queues}
             staff={staff}
             onTasksChange={(updater) => setTasks((prev) => {
               // the board works on the filtered list; merge its edits back by id
-              const edited = updater(prev.filter((t) => shownTasks.some((s) => s.id === t.id)));
+              const shown = new Set(shownTasks.map((s) => s.id));
+              const edited = updater(prev.filter((t) => shown.has(t.id)));
               const byId = new Map(edited.map((t) => [t.id, t]));
-              return prev.map((t) => byId.get(t.id) ?? t);
+              // deleted clips drop out; restored ones (failed delete) come back
+              const kept = prev.filter((t) => !shown.has(t.id) || byId.has(t.id)).map((t) => byId.get(t.id) ?? t);
+              const known = new Set(kept.map((t) => t.id));
+              return [...edited.filter((t) => !known.has(t.id)), ...kept];
             })}
             onQueuesChange={setQueues}
             onToast={setToast}

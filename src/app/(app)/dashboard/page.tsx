@@ -31,7 +31,8 @@ import {
   updateTaskRow,
 } from "@/lib/supabase/queries";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { STAGES, isStage } from "@/lib/workflow";
+import { STAGES } from "@/lib/workflow";
+import { EXTRA_CHIPS, inStageChip } from "@/lib/stageChips";
 import { queueTaskEdit } from "@/lib/offline/queue";
 import type { Client, Staff, Task, TaskStatus, Team } from "@/lib/types";
 
@@ -50,20 +51,6 @@ function readSavedFilters(): {
   } catch {
     return {};
   }
-}
-
-// Chips besides the plain stages: the same "ต้องแก้" / "รอส่ง Drive" piles the editors see
-// on their own screen, so the team can follow those clips here too.
-const EXTRA_CHIPS = [
-  { key: "_revise", label: "ต้องแก้" },
-  { key: "_drive", label: "รอส่ง Drive" },
-];
-function inStageChip(t: Task, key: string) {
-  if (key === "_revise") return t.type === "edit" && (t.revisionCount ?? 0) > 0;
-  if (key === "_drive") return t.type === "approved" && !t.finalUrl?.trim();
-  // clips in a stage this screen doesn't know (old/custom names) count as "อื่นๆ", never vanish
-  if (key === "other") return t.type === "other" || !isStage(t.type);
-  return t.type === key;
 }
 
 export default function DashboardPage() {
