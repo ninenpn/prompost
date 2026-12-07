@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "@/components/ui/Link";
-import { Check, CheckCircle2, Gauge, Heart, ListChecks, Loader2, MessageCircle, Palette, Send, Trash2, WifiOff, X } from "lucide-react";
+import { Check, CheckCircle2, Gauge, Heart, ListChecks, Loader2, MessageCircle, Palette, Send, Trash2, X } from "lucide-react";
 import { PALETTE, type ColorStem } from "@/lib/colors";
 import { cn } from "@/lib/utils";
 import { initials } from "@/components/v2/AppGrid";
@@ -85,6 +85,59 @@ function useKeyboardArea(on: boolean) {
   return area;
 }
 
+// Downloads a whole clip with progress and hands back a local copy to play. Falls back to
+// streaming the link when the download can't be read (or the viewer taps "เล่นเลย").
+function useWholeVideo(url: string | undefined, onDone: () => void) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [pct, setPct] = useState<number | null>(null);
+  const abort = useRef<AbortController | null>(null);
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    setSrc(null);
+    setPct(null);
+    if (!url) return;
+    const ctrl = new AbortController();
+    abort.current = ctrl;
+    let objectUrl = "";
+    (async () => {
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        const total = Number(res.headers.get("content-length")) || 0;
+        if (!res.ok || !res.body || !total) throw new Error("no progress");
+        const reader = res.body.getReader();
+        const parts: Uint8Array[] = [];
+        let got = 0;
+        setPct(0);
+        for (;;) {
+          const { done: end, value } = await reader.read();
+          if (end) break;
+          parts.push(value);
+          got += value.length;
+          setPct(Math.min(99, Math.floor((got / total) * 100)));
+        }
+        objectUrl = URL.createObjectURL(new Blob(parts as BlobPart[], { type: res.headers.get("content-type") ?? "video/mp4" }));
+        setPct(100);
+        setSrc(objectUrl);
+      } catch {
+        if (ctrl.signal.aborted) return;
+        setSrc(url);
+      }
+      done.current();
+    })();
+    return () => {
+      ctrl.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url]);
+  const playNow = () => {
+    abort.current?.abort();
+    if (url) setSrc(url);
+    done.current();
+  };
+  return { src, pct, playNow };
+}
+
 // One full-screen clip, TikTok style. Speed button 1×–2×. The scrub bar is
 // always there; comments show as dots on it. The right rail depends on who watches.
 function Slide({ item, active, load, variant, index, total, h, onOverlay, onLoaded }: { item: FeedItem; active: boolean; load: boolean; variant: FeedVariant; index: number; total: number; h: Handlers; onOverlay: (open: boolean) => void; onLoaded: () => void }) {
@@ -97,20 +150,11 @@ function Slide({ item, active, load, variant, index, total, h, onOverlay, onLoad
   const [draft, setDraft] = useState("");
   const [at, setAt] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  // the video ran out of buffered data for a moment: slow connection
-  const [stalled, setStalled] = useState(false);
   // not enough of the clip yet to play: show the spinning logo
   const [ready, setReady] = useState(false);
-  const stallTimer = useRef<ReturnType<typeof setTimeout>>();
-  const waiting = () => {
-    clearTimeout(stallTimer.current);
-    stallTimer.current = setTimeout(() => setStalled(true), 1200);
-  };
-  const flowing = () => {
-    clearTimeout(stallTimer.current);
-    setStalled(false);
-  };
-  useEffect(() => () => clearTimeout(stallTimer.current), []);
+  // The whole clip is downloaded first (with a %), then played from memory, so it never
+  // stutters halfway. "เล่นเลย" skips the wait and streams instead.
+  const { src, pct, playNow } = useWholeVideo(load ? item.draft.url : undefined, onLoaded);
 
   const keyboard = useKeyboardArea(panel === "comments");
 
@@ -158,27 +202,20 @@ function Slide({ item, active, load, variant, index, total, h, onOverlay, onLoad
 
   return (
     <section className="relative h-full w-full touch-manipulation select-none snap-start snap-always overflow-hidden bg-black [-webkit-touch-callout:none]">
-      {item.draft.url && load ? (
+      {item.draft.url && load && src ? (
         <video
           ref={video}
-          src={item.draft.url}
+          src={src}
           className="absolute inset-0 h-full w-full object-contain"
           playsInline
           loop
           preload="auto"
-          onWaiting={() => {
-            setReady(false);
-            if (active) waiting();
-          }}
-          onPlaying={() => {
+          onWaiting={() => setReady(false)}
+          onPlaying={() => setReady(true)}
+          onCanPlay={(e) => {
             setReady(true);
-            flowing();
+            if (active && panel === "none") e.currentTarget.play().catch(() => {});
           }}
-          onCanPlay={() => {
-            setReady(true);
-            flowing();
-          }}
-          onCanPlayThrough={onLoaded}
           controlsList="nodownload noplaybackrate"
           disablePictureInPicture
           onContextMenu={(e) => variant === "client" && e.preventDefault()}
@@ -197,22 +234,27 @@ function Slide({ item, active, load, variant, index, total, h, onOverlay, onLoad
       ) : item.draft.url ? null : (
         <p className="absolute inset-0 flex items-center justify-center text-sm text-white/70">โหลดวิดีโอไม่ได้</p>
       )}
-      {item.draft.url && !ready && (
-        <div className="pointer-events-none absolute inset-0 z-[5] flex flex-col items-center justify-center gap-2 bg-black/40">
+      {item.draft.url && (!src || !ready) && (
+        <div className="absolute inset-0 z-[5] flex flex-col items-center justify-center gap-2 bg-black/60">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icon-192.png" alt="" className="h-14 w-14 animate-spin rounded-2xl bg-white p-1.5 [animation-duration:1.4s]" />
-          <span className="text-[11px] text-white/70">{load ? "กำลังโหลดคลิป…" : "รอคิวโหลด…"}</span>
+          {!load ? (
+            <span className="text-[11px] text-white/70">รอคิวโหลด…</span>
+          ) : pct != null && !src ? (
+            <>
+              <span className="text-lg font-bold tabular-nums text-white">{pct}%</span>
+              <span className="h-1 w-40 overflow-hidden rounded-full bg-white/20">
+                <span className="block h-full rounded-full bg-brand-500 transition-[width]" style={{ width: `${pct}%` }} />
+              </span>
+              <button onClick={playNow} className="mt-2 rounded-full border border-white/40 px-3 py-1 text-[11px] text-white/80">เล่นเลย ไม่รอโหลดครบ</button>
+            </>
+          ) : (
+            <span className="text-[11px] text-white/70">กำลังโหลดคลิป…</span>
+          )}
         </div>
       )}
 
       {total > 1 && <span className="absolute left-3 top-3 rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-medium text-white">คลิปที่ {index + 1} / {total}</span>}
-      {stalled && active && panel === "none" && (
-        <div className="pointer-events-none absolute inset-x-0 top-12 z-10 flex justify-center px-6">
-          <span className="flex items-center gap-2 rounded-full bg-black/70 px-3 py-1.5 text-[11px] text-white">
-            <Loader2 size={13} className="animate-spin" /> เน็ตช้า วิดีโอเลยกระตุก — รอโหลดสักครู่ หรือลองต่อ Wi-Fi
-          </span>
-        </div>
-      )}
       {paused && panel === "none" && <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-5xl text-white/80">▶</span>}
 
       {/* right rail: smaller and lower — ผ่าน sits at the middle of the screen (easiest for a thumb), the rest below it */}
@@ -421,23 +463,17 @@ export function ReviewFeed({ items, variant = "team", onFeedScroll, ...h }: { it
   const [bulk, setBulk] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [sending, setSending] = useState<{ done: number; total: number } | null>(null);
-  const [slowNet, setSlowNet] = useState(false);
   // clips load one after another: the one in view first, then the next ones only once the
   // earlier ones can play through (many drafts at once made everything stutter)
   const [loaded, setLoaded] = useState<Set<string>>(new Set());
   const key = (i: number) => items[i].draft.id;
   const mayLoad = (i: number) => {
+    // only clips around the one in view are kept downloaded (a whole clip can be 200 MB)
+    if (i < active - 1 || i > active + 2) return false;
     if (loaded.has(key(i))) return true;
-    if (i < active || i > active + 2) return false;
     for (let k = active; k < i; k++) if (!loaded.has(key(k))) return false;
     return true;
   };
-
-  // a phone on a slow connection: warn once that drafts may stutter
-  useEffect(() => {
-    const c = (navigator as Navigator & { connection?: { effectiveType?: string; saveData?: boolean } }).connection;
-    if (c && (c.saveData || ["slow-2g", "2g", "3g"].includes(c.effectiveType ?? ""))) setSlowNet(true);
-  }, []);
 
   // clips with notes still to send, for "สั่งแก้หลายคลิป"
   const withNotes = variant === "editor" || !h.onRevise ? [] : items.filter((i) => openComments(i.comments, variant).length > 0);
@@ -482,14 +518,6 @@ export function ReviewFeed({ items, variant = "team", onFeedScroll, ...h }: { it
           </div>
         ))}
       </div>
-
-      {slowNet && !overlay && (
-        <button onClick={() => setSlowNet(false)} className="absolute inset-x-3 top-12 z-30 flex items-center gap-2 rounded-xl bg-amber-400/95 px-3 py-2 text-left text-[11px] font-medium text-gray-900 shadow-lg">
-          <WifiOff size={15} className="shrink-0" />
-          <span className="flex-1">เน็ตตอนนี้ค่อนข้างช้า วิดีโออาจกระตุกหรือโหลดนาน แนะนำต่อ Wi-Fi ก่อนตรวจ</span>
-          <X size={14} className="shrink-0" />
-        </button>
-      )}
 
       {/* bottom-right, like a share button: send several clips back in one go */}
       {withNotes.length > 0 && !overlay && !bulk && (
