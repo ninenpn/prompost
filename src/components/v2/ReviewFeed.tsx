@@ -165,9 +165,15 @@ function Slide({ item, active, load, variant, index, total, h, onOverlay, onLoad
   useEffect(() => {
     const v = video.current;
     if (!v) return;
-    if (active && panel === "none") v.play().catch(() => {});
+    // iPhones don't start loading a video until play() is called, and may refuse to start
+    // with sound on their own: then show ▶ so one tap plays it (instead of an endless spinner)
+    if (active && panel === "none")
+      v.play().catch(() => {
+        setReady(true);
+        setPaused(true);
+      });
     else v.pause();
-  }, [active, panel]);
+  }, [active, panel, src]);
 
   const open = openComments(item.comments, variant);
   const shownComments = variant === "client" ? item.comments.filter((m) => m.fromClient) : item.comments;
@@ -212,9 +218,10 @@ function Slide({ item, active, load, variant, index, total, h, onOverlay, onLoad
           preload="auto"
           onWaiting={() => setReady(false)}
           onPlaying={() => setReady(true)}
-          onCanPlay={(e) => {
+          onCanPlay={() => setReady(true)}
+          onLoadedData={(e) => {
             setReady(true);
-            if (active && panel === "none") e.currentTarget.play().catch(() => {});
+            e.currentTarget.playbackRate = speed;
           }}
           controlsList="nodownload noplaybackrate"
           disablePictureInPicture
@@ -229,13 +236,12 @@ function Slide({ item, active, load, variant, index, total, h, onOverlay, onLoad
             if (v.paused) v.play().catch(() => {});
             else v.pause();
           }}
-          onLoadedData={(e) => (e.currentTarget.playbackRate = speed)}
         />
       ) : item.draft.url ? null : (
         <p className="absolute inset-0 flex items-center justify-center text-sm text-white/70">โหลดวิดีโอไม่ได้</p>
       )}
       {item.draft.url && (!src || !ready) && (
-        <div className="absolute inset-0 z-[5] flex flex-col items-center justify-center gap-2 bg-black/60">
+        <div className={cn("absolute inset-0 z-[5] flex flex-col items-center justify-center gap-2 bg-black/60", src && "pointer-events-none")}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icon-192.png" alt="" className="h-14 w-14 animate-spin rounded-2xl bg-white p-1.5 [animation-duration:1.4s]" />
           {!load ? (
