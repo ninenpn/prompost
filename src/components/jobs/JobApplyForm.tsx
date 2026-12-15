@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Briefcase, Check, Loader2, Lock, Plus, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Briefcase, Camera, Check, Loader2, Lock, Plus, X } from "lucide-react";
 import {
   DONE_KEY,
   DRAFT_KEY,
@@ -10,6 +10,8 @@ import {
   EMPTY_STEP1,
   IDEA_PARTS,
   NEXT_STEP_NOTE,
+  PHOTO_MAX_SIDE,
+  PHOTO_PREFIX,
   QUESTIONS,
   ROLE_TITLE,
   START_WHEN,
@@ -133,6 +135,68 @@ function QuestionInput({ q, value, other, onChange, onOther }: { q: Question; va
   );
 }
 
+// shrink a picked photo to a small JPEG data URL (phones give 5–10 MB photos)
+function resizePhoto(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const k = Math.min(1, PHOTO_MAX_SIDE / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * k));
+      c.height = Math.max(1, Math.round(img.height * k));
+      const g = c.getContext("2d");
+      if (!g) return reject(new Error("no canvas"));
+      g.fillStyle = "#fff";
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, 0, 0, c.width, c.height);
+      const out = c.toDataURL("image/jpeg", 0.82);
+      out.startsWith(PHOTO_PREFIX) ? resolve(out) : reject(new Error("bad"));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("load")); };
+    img.src = url;
+  });
+}
+
+function PhotoPicker({ value, onChange, bad }: { value: string; onChange: (v: string) => void; bad?: string }) {
+  const [msg, setMsg] = useState("");
+  return (
+    <div id="f-photo" className="flex items-center gap-4">
+      <label className="relative flex h-24 w-24 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-gray-300 bg-gray-50 text-gray-400">
+        {value ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={value} alt="รูปโปรไฟล์" className="h-full w-full object-cover" />
+        ) : (
+          <Camera size={28} />
+        )}
+        <input
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (!f) return;
+            setMsg("");
+            try {
+              onChange(await resizePhoto(f));
+            } catch {
+              setMsg("เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น (JPG / PNG)");
+            }
+          }}
+        />
+      </label>
+      <div className="min-w-0 text-sm">
+        <p className="font-semibold text-gray-800">รูปโปรไฟล์ <span className="font-normal text-gray-400">(ไม่บังคับ)</span></p>
+        <p className="mt-0.5 text-xs leading-relaxed text-gray-500">รูปหน้าตรงชัดๆ เห็นหน้าเต็ม ใช้ประกอบการพิจารณาเท่านั้น</p>
+        {value && <button type="button" onClick={() => onChange("")} className="mt-1 text-xs font-medium text-rose-600">ลบรูป</button>}
+        {(msg || bad) && <p className="mt-1 text-xs text-rose-600">{msg || bad}</p>}
+      </div>
+    </div>
+  );
+}
+
 export function JobApplyForm({ role, open, intro }: { role: JobRole; open: boolean; intro: string }) {
   const router = useRouter();
   const [step, setStep] = useState(0); // 0 intro, 1 personal, 2 questions, 3 confirm
@@ -141,6 +205,7 @@ export function JobApplyForm({ role, open, intro }: { role: JobRole; open: boole
   const [linksPublic, setLinksPublic] = useState(false);
   const [consent, setConsent] = useState(false);
   const [website, setWebsite] = useState("");
+  const [photo, setPhoto] = useState(""); // data URL; kept in memory only (too big for the saved draft)
   const [err, setErr] = useState("");
   const [bad, setBad] = useState("");
   const [busy, setBusy] = useState(false);
@@ -210,7 +275,7 @@ export function JobApplyForm({ role, open, intro }: { role: JobRole; open: boole
       const r = await fetch("/api/public/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "submit", role, step1: s1, answers: ans, linksPublic, consent, website, utm: new URLSearchParams(location.search).get("src") ?? "" }),
+        body: JSON.stringify({ action: "submit", role, step1: s1, answers: ans, photo: photo || undefined, linksPublic, consent, website, utm: new URLSearchParams(location.search).get("src") ?? "" }),
       });
       const d = await r.json().catch(() => ({}));
       if (r.status === 409) return setBlocked(d.error);
@@ -300,6 +365,7 @@ export function JobApplyForm({ role, open, intro }: { role: JobRole; open: boole
 
         {step === 1 && (
           <section className="space-y-5 rounded-2xl bg-white p-5 shadow-sm">
+            <PhotoPicker value={photo} onChange={setPhoto} bad={bad === "photo" ? err : ""} />
             <Field id="fullName" label="ชื่อ-นามสกุล" required bad={bad === "fullName" ? err : ""}><input className={input} value={s1.fullName} onChange={(e) => set1("fullName", e.target.value)} maxLength={120} autoComplete="name" /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field id="nickname" label="ชื่อเล่น" required bad={bad === "nickname" ? err : ""}><input className={input} value={s1.nickname} onChange={(e) => set1("nickname", e.target.value)} maxLength={40} /></Field>

@@ -26,7 +26,7 @@ type HistoryItem = { at: string; by: string; from: string; to: string };
 type App = {
   id: string; refNo: number; role: JobRole; fullName: string; nickname: string; age: number | null; phone: string; lineId: string; province: string; vehicle: string;
   phoneModel: string; editDevice: string[]; startWhen: string; expectedSalary: string; answers: Record<string, unknown>; utm: string; status: JobStatus;
-  interviewAt: string | null; score: number | null; interviewNote: string; testBriefUrl: string; testResultUrl: string; testResult: string; history: HistoryItem[]; createdAt: string;
+  interviewAt: string | null; score: number | null; interviewNote: string; testBriefUrl: string; testResultUrl: string; testResult: string; history: HistoryItem[]; createdAt: string; photoUrl: string;
 };
 type Opening = { role: JobRole; isOpen: boolean; intro: string; customIntro: boolean };
 
@@ -124,6 +124,10 @@ function Detail({ app, onClose, onSaved, onDeleted }: { app: App; onClose: () =>
     <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onClick={onClose}>
       <div className="flex h-full w-full max-w-2xl flex-col bg-gray-50 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start gap-3 border-b border-gray-100 bg-white px-5 py-4">
+          {app.photoUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <a href={app.photoUrl} target="_blank" rel="noreferrer" className="shrink-0"><img src={app.photoUrl} alt="" className="h-16 w-16 rounded-2xl object-cover" /></a>
+          )}
           <div className="min-w-0 flex-1">
             <p className="text-xs text-gray-400">#{app.refNo} · {ROLE_TITLE[app.role]} · สมัคร {dt(app.createdAt)}</p>
             <h2 className="mt-0.5 truncate text-lg font-bold">{app.fullName} <span className="font-normal text-gray-500">({app.nickname})</span></h2>
@@ -366,7 +370,12 @@ export default function RecruitPage() {
           <div className="grid gap-2">
             {shown.map((a) => (
               <button key={a.id} onClick={() => setOpenId(a.id)} className="flex items-center gap-3 rounded-2xl border border-gray-100 bg-white p-3.5 text-left shadow-card hover:border-brand-200">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">{a.nickname.slice(0, 2) || "?"}</span>
+                {a.photoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={a.photoUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
+                ) : (
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">{a.nickname.slice(0, 2) || "?"}</span>
+                )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">{a.nickname} <span className="font-normal text-gray-500">· {a.fullName}</span></p>
                   <p className="mt-0.5 truncate text-xs text-gray-500">{[a.age ? `${a.age} ปี` : "", a.province, labelOf(VEHICLES, a.vehicle), a.editDevice.map((d) => labelOf(EDIT_DEVICES, d)).join("/"), a.expectedSalary ? `฿${a.expectedSalary}` : ""].filter(Boolean).join(" · ")}</p>

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, fetchLiveAccess, verifySession } from "@/lib/auth/session";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { workspaceDb } from "@/lib/supabase/workspaceDb";
 import { isJobRole, isJobStatus, isUrl } from "@/lib/jobs";
 import { JOBS_WORKSPACE_ID, loadOpenings } from "@/lib/jobsServer";
@@ -18,10 +19,11 @@ async function recruiter(request: NextRequest) {
 }
 
 const COLS =
-  "id, ref_no, role, full_name, nickname, age, phone, line_id, province, vehicle, phone_model, edit_device, start_when, expected_salary, answers, utm, status, interview_at, score, interview_note, test_brief_url, test_result_url, test_result, history, created_at, updated_at";
+  "id, ref_no, role, full_name, nickname, age, phone, line_id, province, vehicle, phone_model, edit_device, start_when, expected_salary, answers, utm, status, interview_at, score, interview_note, test_brief_url, test_result_url, test_result, history, photo_path, created_at, updated_at";
 
 type Row = Record<string, unknown>;
-const toApp = (r: Row) => ({
+const toApp = (r: Row, photos: Record<string, string> = {}) => ({
+  photoUrl: photos[String(r.photo_path ?? "")] ?? "",
   id: r.id,
   refNo: r.ref_no,
   role: r.role,
@@ -50,6 +52,16 @@ const toApp = (r: Row) => ({
   updatedAt: r.updated_at,
 });
 
+// short-lived links to the private photos, by path
+async function signPhotos(rows: Row[]): Promise<Record<string, string>> {
+  const paths = rows.map((r) => String(r.photo_path ?? "")).filter(Boolean);
+  if (!paths.length) return {};
+  const { data } = await createAdminClient().storage.from("job-photos").createSignedUrls(paths, 3600);
+  const out: Record<string, string> = {};
+  for (const d of data ?? []) if (d.path && d.signedUrl) out[d.path] = d.signedUrl;
+  return out;
+}
+
 // ?summary=1 → just the new ones (for the bell / menu badge)
 export async function GET(request: NextRequest) {
   const me = await recruiter(request);
@@ -61,7 +73,8 @@ export async function GET(request: NextRequest) {
   }
   const [{ data, error }, openings] = await Promise.all([db.from("job_applications").select(COLS).order("created_at", { ascending: false }).limit(2000), loadOpenings(me.workspaceId)]);
   if (error) return NextResponse.json({ error: "โหลดไม่สำเร็จ" }, { status: 500 });
-  return NextResponse.json({ applications: (data ?? []).map(toApp), openings });
+  const photos = await signPhotos((data ?? []) as Row[]);
+  return NextResponse.json({ applications: (data ?? []).map((r) => toApp(r as Row, photos)), openings });
 }
 
 const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
@@ -115,7 +128,7 @@ export async function PATCH(request: NextRequest) {
   }
   const { data, error } = await db.from("job_applications").update(patch).eq("id", b.id).select(COLS).single();
   if (error) return NextResponse.json({ error: "บันทึกไม่สำเร็จ" }, { status: 500 });
-  return NextResponse.json({ ok: true, application: toApp(data as Row) });
+  return NextResponse.json({ ok: true, application: toApp(data as Row, await signPhotos([data as Row])) });
 }
 
 export async function DELETE(request: NextRequest) {
@@ -123,7 +136,10 @@ export async function DELETE(request: NextRequest) {
   if (me instanceof NextResponse) return me;
   const id = request.nextUrl.searchParams.get("id");
   if (!id) return NextResponse.json({ error: "invalid" }, { status: 400 });
-  const { error } = await workspaceDb(me.workspaceId).from("job_applications").delete().eq("id", id);
+  const db = workspaceDb(me.workspaceId);
+  const { data: cur } = await db.from("job_applications").select("photo_path").eq("id", id).maybeSingle();
+  const { error } = await db.from("job_applications").delete().eq("id", id);
   if (error) return NextResponse.json({ error: "ลบไม่สำเร็จ" }, { status: 500 });
+  if (cur?.photo_path) await createAdminClient().storage.from("job-photos").remove([String(cur.photo_path)]);
   return NextResponse.json({ ok: true });
 }

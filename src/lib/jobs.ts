@@ -242,3 +242,14 @@ export const DEFAULT_INTRO: Record<JobRole, string> = {
 export const NEXT_STEP_NOTE = "หากข้อมูลและไอเดียผ่านการพิจารณา ทีมงานจะติดต่อกลับทาง LINE เพื่อนัดสัมภาษณ์ออนไลน์ และส่งฟุตเทจทดสอบการตัดต่อสั้นๆ หลังการสัมภาษณ์";
 export const DRAFT_KEY = (role: JobRole) => `jobs:draft:${role}`;
 export const DONE_KEY = "jobs:done";
+
+// ---- profile photo: the browser sends a small JPEG as a data URL ----
+export const PHOTO_PREFIX = "data:image/jpeg;base64,";
+export const PHOTO_MAX_CHARS = 700_000; // ~500 KB of JPEG
+export const PHOTO_MAX_SIDE = 640;
+// → the JPEG bytes, or null when it isn't a real (small) JPEG
+export function photoBytes(v: unknown): Buffer | null {
+  if (typeof v !== "string" || !v.startsWith(PHOTO_PREFIX) || v.length > PHOTO_MAX_CHARS) return null;
+  const buf = Buffer.from(v.slice(PHOTO_PREFIX.length), "base64");
+  return buf.length > 100 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff ? buf : null;
+}

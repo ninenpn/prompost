@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { ROLE_SHORT, checkAnswers, checkStep1, isJobRole, lineKey, normalizePhone } from "@/lib/jobs";
+import { ROLE_SHORT, checkAnswers, checkStep1, isJobRole, lineKey, normalizePhone, photoBytes } from "@/lib/jobs";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { LIMITS, clientIp } from "@/lib/rateLimitRules";
 import { hashKey, record, tooMany } from "@/lib/rateLimit";
 import { workspaceDb } from "@/lib/supabase/workspaceDb";
@@ -38,6 +39,9 @@ export async function POST(request: Request) {
   if (b.linksPublic !== true) return NextResponse.json({ error: "ติ๊กยืนยันว่าลิงก์ผลงานเปิดให้ทุกคนดูได้แล้ว", step: 3 }, { status: 400 });
   if (b.consent !== true) return NextResponse.json({ error: "ติ๊กยินยอมให้เก็บข้อมูลเพื่อใช้คัดเลือกงาน", step: 3 }, { status: 400 });
 
+  const photo = b.photo ? photoBytes(b.photo) : null;
+  if (b.photo && !photo) return NextResponse.json({ error: "รูปโปรไฟล์ไม่ถูกต้อง ลองเลือกรูปใหม่", step: 1 }, { status: 400 });
+
   const v = s1.value;
   const taken = await findExisting(v.phone, v.lineId);
   if (taken) return NextResponse.json({ error: dupMessage(taken), taken }, { status: 409 });
@@ -64,12 +68,18 @@ export async function POST(request: Request) {
       utm: typeof b.utm === "string" ? b.utm.slice(0, 60) : "",
       history: [{ at: new Date().toISOString(), by: "ผู้สมัคร", from: "", to: "new" }],
     })
-    .select("ref_no")
+    .select("id, ref_no")
     .single();
   if (error) {
     // two tabs submitting at once: the unique index catches the second one
     if (/duplicate key/.test(error.message)) return NextResponse.json({ error: dupMessage((await findExisting(v.phone, v.lineId)) ?? role) }, { status: 409 });
     return NextResponse.json({ error: "บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง" }, { status: 500 });
+  }
+  if (photo && data?.id) {
+    // the application is already saved; a failed photo upload must not lose it
+    const path = `${JOBS_WORKSPACE_ID}/${data.id}.jpg`;
+    const up = await createAdminClient().storage.from("job-photos").upload(path, photo, { contentType: "image/jpeg", upsert: true });
+    if (!up.error) await workspaceDb(JOBS_WORKSPACE_ID).from("job_applications").update({ photo_path: path }).eq("id", data.id);
   }
   await record("job-apply", ip);
   return NextResponse.json({ ok: true, refNo: data?.ref_no ?? 0 });

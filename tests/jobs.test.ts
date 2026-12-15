@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkAnswers, checkStep1, fixUrl, isUrl, lineKey, normalizePhone, QUESTIONS } from "../src/lib/jobs.ts";
+import { checkAnswers, checkStep1, fixUrl, isUrl, lineKey, normalizePhone, PHOTO_PREFIX, photoBytes, QUESTIONS } from "../src/lib/jobs.ts";
 
 // made-up applicant
 const step1 = {
@@ -83,4 +83,13 @@ test("editor answers: one portfolio list, software (with other), wfh", () => {
   if (r.ok) assert.equal(r.value.softwareOther, "Final Cut");
   const badLink = checkAnswers("editor", { ...good, portfolio: ["my drive"] });
   assert.ok(!badLink.ok && badLink.key === "portfolio");
+});
+
+test("profile photo: only a real small JPEG data URL passes", () => {
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200, 1)]).toString("base64");
+  assert.ok(photoBytes(`${PHOTO_PREFIX}${jpeg}`));
+  assert.equal(photoBytes(`${PHOTO_PREFIX}${Buffer.alloc(300, 7).toString("base64")}`), null); // not a JPEG
+  assert.equal(photoBytes("data:image/png;base64,AAAA"), null);
+  assert.equal(photoBytes(`${PHOTO_PREFIX}${"A".repeat(800_000)}`), null); // too big
+  assert.equal(photoBytes(42), null);
 });
