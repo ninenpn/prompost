@@ -47,7 +47,7 @@ export function StaffModal({
   const [hireDate, setHireDate] = useState(initial?.hireDate ?? "");
   const [baseSalary, setBaseSalary] = useState(initial?.baseSalary ?? 0);
   const [permissions, setPermissions] = useState<Permissions>(
-    initial?.permissions ?? { ...ALL_PERMISSIONS, accounting: false, documents: false, financialTotals: false, staffList: false, othersPayroll: false, mc: false, studio: false },
+    initial?.permissions ?? { ...ALL_PERMISSIONS, accounting: false, documents: false, financialTotals: false, staffList: false, othersPayroll: false, mc: false, studio: false, recruit: false },
   );
   const [username, setUsername] = useState(initialUsername ?? "");
   const [password, setPassword] = useState("");

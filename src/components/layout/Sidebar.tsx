@@ -27,6 +27,7 @@ import {
   StickyNote,
   Target,
   ClipboardCheck,
+  Briefcase,
   UserCircle2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,7 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import { WorkspaceMenuButton } from "@/components/workspace/WorkspaceMenuButton";
 import { NavBadge } from "@/components/layout/NavBadge";
 import { useReviewBadge } from "@/components/layout/useReviewBadge";
+import { useFreshApplications } from "@/components/layout/useJobsBadge";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "แดชบอร์ด", icon: LayoutDashboard },
@@ -44,6 +46,7 @@ const NAV_ITEMS = [
   { href: "/menu", label: "Menu", icon: LayoutList },
   { href: "/sale", label: "Sale", icon: Gift, permission: "accounting" as const },
   { href: "/leads", label: "Waitlist", icon: ListPlus, ownerOnly: true },
+  { href: "/recruit", label: "รับสมัครงาน", icon: Briefcase, permission: "recruit" as const },
   { href: "/packages", label: "แพ็คเกจ", icon: Package },
   { href: "/hr", label: "ข้อมูลของฉัน / วันลา", icon: UserCog, notOwner: true as const },
   { href: "/documents", label: "เอกสาร", icon: FileText, permission: "documents" as const },
@@ -69,6 +72,7 @@ export function Sidebar() {
   const auth = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const reviewCount = useReviewBadge();
+  const jobCount = useFreshApplications().length;
 
   useEffect(() => {
     try {
@@ -123,7 +127,7 @@ export function Sidebar() {
                 active ? "bg-brand-50 text-brand-700" : "text-gray-600 hover:bg-gray-50 hover:text-gray-900",
               )}
             >
-              <span className="relative"><Icon className={cn("h-4.5 w-4.5", active && "text-brand-600")} size={18} />{item.href === "/v2/review" && <NavBadge n={reviewCount} />}</span>
+              <span className="relative"><Icon className={cn("h-4.5 w-4.5", active && "text-brand-600")} size={18} />{item.href === "/v2/review" && <NavBadge n={reviewCount} />}{item.href === "/recruit" && <NavBadge n={jobCount} />}</span>
               <span className={cn("hidden", expanded && "lg:inline")}>{item.label}</span>
             </Link>
           );

@@ -5,6 +5,8 @@ import Link from "@/components/ui/Link";
 import { Bell, CalendarOff, CircleAlert, MessageSquareText, Receipt } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { useFreshApplications } from "@/components/layout/useJobsBadge";
+import { ROLE_SHORT, isJobRole } from "@/lib/jobs";
 import { bangkokDay, buildDigest } from "@/lib/alerts";
 import { alertBilling } from "@/lib/billing";
 import { stageInfo } from "@/lib/workflow";
@@ -67,7 +69,13 @@ function readSeen(): Set<string> {
 export function NotificationBell() {
   const auth = useAuth();
   const isOwner = auth.role === "owner";
-  const [notices, setNotices] = useState<Notice[]>([]);
+  const [computed, setNotices] = useState<Notice[]>([]);
+  const freshJobs = useFreshApplications();
+  // new job applications sit on top of the computed alerts
+  const notices: Notice[] = [
+    ...freshJobs.map((a) => ({ id: `job:${a.id}`, icon: "feedback" as const, title: `ใบสมัครใหม่: ${a.nickname}`, detail: isJobRole(a.role) ? ROLE_SHORT[a.role] : a.role, href: "/recruit" })),
+    ...computed,
+  ];
   const [seen, setSeen] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState(false);
   const router = useRouter();

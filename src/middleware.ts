@@ -16,6 +16,7 @@ const PUBLIC_PREFIXES = [
   "/portal",
   "/gift", // public gift shop order page
   "/waitlist", // public PromPost early-access sign-up page
+  "/jobs/", // public job application forms (/jobs/editor, /jobs/creator, /jobs/done)
   "/quote",
   "/invoice",
   "/receipt",
@@ -71,6 +72,8 @@ export async function middleware(request: NextRequest) {
           ? "mc"
           : pathname === "/studio" || pathname.startsWith("/studio/")
             ? "studio"
+            : pathname === "/recruit" || pathname.startsWith("/recruit/")
+              ? "recruit"
             : pathname.startsWith("/settings") || pathname.startsWith("/v2/progress")
           ? "owner"
           : null;

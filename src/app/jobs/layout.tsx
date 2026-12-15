@@ -1,0 +1,7 @@
+import type { Viewport } from "next";
+
+export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width", initialScale: 1 };
+
+export default function JobsLayout({ children }: { children: React.ReactNode }) {
+  return <div className="fixed inset-0 overflow-y-auto bg-gray-50 text-gray-900">{children}</div>;
+}

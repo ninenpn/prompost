@@ -9,6 +9,7 @@ import { ChangePasswordCard } from "@/components/my/ChangePasswordCard";
 import { GoalCard } from "@/components/my/GoalCard";
 import { ReviewBadgeCard } from "@/components/my/ReviewBadgeCard";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { useFreshApplications } from "@/components/layout/useJobsBadge";
 
 // เมนูเพิ่มเติม (top right): everything you set up lives here — your goal, password, notification
 // choice, workspace settings, the old menu and logging out. The profile only shows a preview.
@@ -16,6 +17,7 @@ export default function V2MenuPage() {
   const auth = useAuth();
   const router = useRouter();
   const items = LEGACY_ITEMS.filter((i) => allowed(i, auth));
+  const jobCount = useFreshApplications().length;
   return (
     <>
       <Topbar title="เมนูเพิ่มเติม" subtitle="ตั้งค่า" back="/v2/me" />
@@ -47,6 +49,7 @@ export default function V2MenuPage() {
                 <Link key={item.href} href={item.href} className="flex items-center gap-3 px-4 py-3 text-sm text-gray-700">
                   <Icon size={18} className="text-gray-400" />
                   <span className="flex-1">{item.label}</span>
+                  {item.href === "/recruit" && jobCount > 0 && <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">ใหม่ {jobCount}</span>}
                   <ChevronRight size={16} className="text-gray-300" />
                 </Link>
               );
