@@ -39,8 +39,8 @@ export async function POST(request: Request) {
   if (b.linksPublic !== true) return NextResponse.json({ error: "ติ๊กยืนยันว่าลิงก์ผลงานเปิดให้ทุกคนดูได้แล้ว", step: 3 }, { status: 400 });
   if (b.consent !== true) return NextResponse.json({ error: "ติ๊กยินยอมให้เก็บข้อมูลเพื่อใช้คัดเลือกงาน", step: 3 }, { status: 400 });
 
-  const photo = b.photo ? photoBytes(b.photo) : null;
-  if (b.photo && !photo) return NextResponse.json({ error: "รูปโปรไฟล์ไม่ถูกต้อง ลองเลือกรูปใหม่", step: 1 }, { status: 400 });
+  const photo = photoBytes(b.photo);
+  if (!photo) return NextResponse.json({ error: b.photo ? "รูปโปรไฟล์ไม่ถูกต้อง ลองเลือกรูปใหม่" : "อัปโหลดรูปโปรไฟล์ก่อนส่งใบสมัคร", step: 1 }, { status: 400 });
 
   const v = s1.value;
   const taken = await findExisting(v.phone, v.lineId);
@@ -75,7 +75,7 @@ export async function POST(request: Request) {
     if (/duplicate key/.test(error.message)) return NextResponse.json({ error: dupMessage((await findExisting(v.phone, v.lineId)) ?? role) }, { status: 409 });
     return NextResponse.json({ error: "บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง" }, { status: 500 });
   }
-  if (photo && data?.id) {
+  if (data?.id) {
     // the application is already saved; a failed photo upload must not lose it
     const path = `${JOBS_WORKSPACE_ID}/${data.id}.jpg`;
     const up = await createAdminClient().storage.from("job-photos").upload(path, photo, { contentType: "image/jpeg", upsert: true });

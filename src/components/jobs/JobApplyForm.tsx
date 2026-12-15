@@ -188,7 +188,7 @@ function PhotoPicker({ value, onChange, bad }: { value: string; onChange: (v: st
         />
       </label>
       <div className="min-w-0 text-sm">
-        <p className="font-semibold text-gray-800">รูปโปรไฟล์ <span className="font-normal text-gray-400">(ไม่บังคับ)</span></p>
+        <p className="font-semibold text-gray-800">รูปโปรไฟล์ <span className="text-rose-500">*</span></p>
         <p className="mt-0.5 text-xs leading-relaxed text-gray-500">รูปหน้าตรงชัดๆ เห็นหน้าเต็ม ใช้ประกอบการพิจารณาเท่านั้น</p>
         {value && <button type="button" onClick={() => onChange("")} className="mt-1 text-xs font-medium text-rose-600">ลบรูป</button>}
         {(msg || bad) && <p className="mt-1 text-xs text-rose-600">{msg || bad}</p>}
@@ -248,6 +248,7 @@ export function JobApplyForm({ role, open, intro }: { role: JobRole; open: boole
   };
 
   async function next1() {
+    if (!photo) return fail("อัปโหลดรูปโปรไฟล์ก่อน (รูปหน้าตรงชัดๆ)", "photo");
     const c = checkStep1(s1);
     if (!c.ok) return fail(c.error, c.field);
     setBusy(true);
@@ -275,7 +276,7 @@ export function JobApplyForm({ role, open, intro }: { role: JobRole; open: boole
       const r = await fetch("/api/public/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "submit", role, step1: s1, answers: ans, photo: photo || undefined, linksPublic, consent, website, utm: new URLSearchParams(location.search).get("src") ?? "" }),
+        body: JSON.stringify({ action: "submit", role, step1: s1, answers: ans, photo, linksPublic, consent, website, utm: new URLSearchParams(location.search).get("src") ?? "" }),
       });
       const d = await r.json().catch(() => ({}));
       if (r.status === 409) return setBlocked(d.error);
@@ -365,7 +366,7 @@ export function JobApplyForm({ role, open, intro }: { role: JobRole; open: boole
 
         {step === 1 && (
           <section className="space-y-5 rounded-2xl bg-white p-5 shadow-sm">
-            <PhotoPicker value={photo} onChange={setPhoto} bad={bad === "photo" ? err : ""} />
+            <PhotoPicker value={photo} onChange={(v) => { setPhoto(v); if (bad === "photo") setBad(""); }} bad={bad === "photo" ? err : ""} />
             <Field id="fullName" label="ชื่อ-นามสกุล" required bad={bad === "fullName" ? err : ""}><input className={input} value={s1.fullName} onChange={(e) => set1("fullName", e.target.value)} maxLength={120} autoComplete="name" /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field id="nickname" label="ชื่อเล่น" required bad={bad === "nickname" ? err : ""}><input className={input} value={s1.nickname} onChange={(e) => set1("nickname", e.target.value)} maxLength={40} /></Field>
