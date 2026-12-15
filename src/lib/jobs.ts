@@ -40,12 +40,12 @@ export type Question =
   | { key: string; kind: "urls"; label: string; hint?: string; required?: boolean; min: number; max: number }
   | { key: string; kind: "scale"; label: string; hint?: string; required?: boolean; low: string; high: string }
   | { key: string; kind: "single" | "multi"; label: string; hint?: string; required?: boolean; options: Opt; other?: boolean }
-  | { key: string; kind: "idea"; label: string; hint?: string; required?: boolean };
+  | { key: string; kind: "idea"; label: string; hint?: string; required?: boolean; intro?: string };
 
 export const IDEA_PARTS = [
-  ["hook", "Hook (3 วินาทีแรก)", "พูด/โชว์อะไรให้คนหยุดเลื่อน"],
-  ["body", "Body (เนื้อหา)", "เล่าอะไร ถ่ายช็อตไหนบ้าง"],
-  ["cta", "CTA (ปิดท้าย)", "อยากให้คนดูทำอะไรต่อ"],
+  ["hook", "1) Hook: ประโยค/ภาพแรกใน 3 วินาที", "เช่น \"คาเฟ่นี้ไม่มีป้ายหน้าร้าน แต่คิวยาวทุกวัน\""],
+  ["body", "2) Body: เนื้อหากลางคลิป", "เขียนเป็นสคริปต์สั้นๆ: พูดอะไร โชว์อะไร ถ่ายช็อตไหน เรียงตามลำดับ"],
+  ["cta", "3) CTA: ประโยคปิดท้ายให้คนทำต่อ", "เช่น \"พิกัดอยู่ในโปรไฟล์ แวะมาลองได้เลย\""],
 ] as const;
 
 export const QUESTIONS: Record<JobRole, Question[]> = {
@@ -54,17 +54,15 @@ export const QUESTIONS: Record<JobRole, Question[]> = {
     { key: "behind", kind: "textarea", label: "เล่าเบื้องหลังผลงานที่ชอบที่สุด 1 ชิ้น", hint: "คิดไอเดียยังไง ถ่ายยังไง ตัดต่อยังไง และผลลัพธ์เป็นยังไง (ยอดวิว / ยอดขาย / ฟีดแบ็ก)", required: true },
     { key: "massUrl", kind: "url", label: "ลิงก์คลิปไวรัลที่คุณชอบ (ของใครก็ได้)", required: true },
     { key: "massWhy", kind: "textarea", label: "ทำไมคลิปนี้ถึงปัง", hint: "วิเคราะห์ Hook เนื้อหา มุมกล้อง การตัดต่อ หรือจังหวะที่ทำให้คนดูจนจบ", required: true },
-    { key: "idea1", kind: "idea", label: "ไอเดียที่ 1: ร้านคาเฟ่เล็กๆ อยากให้คนแวะมาที่ร้านมากขึ้น", hint: "เขียนไอเดียคลิปสั้น 1 คลิป แยกเป็น Hook / Body / CTA", required: true },
-    { key: "idea2", kind: "idea", label: "ไอเดียที่ 2: คลินิกความงาม อยากได้คนทักมาจองคิว", hint: "เขียนไอเดียคลิปสั้น 1 คลิป แยกเป็น Hook / Body / CTA", required: true },
+    { key: "idea1", kind: "idea", label: "โจทย์ที่ 1: ร้านคาเฟ่เล็กๆ อยากให้คนแวะมาที่ร้านมากขึ้น", intro: "ลองสมมติว่าลูกค้าส่งโจทย์นี้มาให้คุณ: คิดคลิปสั้น 1 คลิป (ประมาณ 30–60 วินาที) แล้วเขียนเป็นสคริปต์ตามช่องด้านล่าง ไม่ต้องสมบูรณ์แบบ ไม่ต้องถ่ายจริง เราอยากดูวิธีคิดของคุณ", required: true },
+    { key: "idea2", kind: "idea", label: "โจทย์ที่ 2: คลินิกความงาม อยากได้คนทักมาจองคิว", hint: "ทำแบบเดียวกับโจทย์ที่ 1: คิดคลิปสั้น 1 คลิป แล้วเขียนสคริปต์ตามช่องด้านล่าง", required: true },
     { key: "camera", kind: "scale", label: "ความมั่นใจในการพูด / ออกหน้ากล้อง", required: true, low: "ไม่ถนัดเลย", high: "มั่นใจมาก" },
     { key: "business", kind: "multi", label: "ประเภทธุรกิจที่ถนัดหรืออยากทำคอนเทนต์ให้", hint: "เลือกได้หลายข้อ", required: true, options: [["food", "ร้านอาหาร / คาเฟ่"], ["hotel", "โรงแรม / พูลวิลล่า"], ["beauty", "คลินิก / ความงาม"], ["product", "สินค้าทั่วไป / ไลฟ์สไตล์"]] },
     { key: "gsuite", kind: "single", label: "การใช้ Google Drive / Google Sheets", required: true, options: [["pro", "คล่องมาก"], ["ok", "พอใช้ได้"], ["never", "ยังไม่เคยใช้"]] },
     { key: "extra", kind: "textarea", label: "อยากบอกอะไรเราเพิ่มเติม (ไม่บังคับ)" },
   ],
   editor: [
-    { key: "talking", kind: "url", label: "ผลงานสไตล์ Talking Head / Storytelling", hint: "คลิปคนพูดหน้ากล้อง เล่าเรื่อง", required: true },
-    { key: "vlog", kind: "url", label: "ผลงานสไตล์ Vlog / Lifestyle", hint: "รีวิวร้าน ที่เที่ยว ชีวิตประจำวัน", required: true },
-    { key: "hardsell", kind: "url", label: "ผลงานสไตล์ Hard Sell / ขายของ", hint: "คลิปขายสินค้า โปรโมชั่น ปิดการขาย", required: true },
+    { key: "portfolio", kind: "urls", label: "ลิงก์ผลงานตัดต่อของคุณ", hint: "ใส่ลิงก์พอร์ตรวมลิงก์เดียวก็ได้ (Drive / Behance / เพจ / ช่อง) หรือกด \"เพิ่มลิงก์\" ถ้ามีหลายลิงก์ ควรมีทั้งงานคนพูดหน้ากล้อง งานรีวิว/ไลฟ์สไตล์ และงานขายของ", required: true, min: 1, max: 8 },
     { key: "software", kind: "multi", label: "โปรแกรมตัดต่อที่ใช้", hint: "เลือกได้หลายข้อ", required: true, options: [["capcut", "CapCut"], ["premiere", "Premiere Pro"], ["davinci", "DaVinci Resolve"], ["other", "อื่นๆ"]], other: true },
     { key: "speed", kind: "text", label: "คลิปยาว 60 วินาที (มีซับ มีเอฟเฟกต์พื้นฐาน) ใช้เวลาตัดเสร็จประมาณกี่ชั่วโมง", placeholder: "เช่น 2–3 ชั่วโมง", required: true },
     { key: "skills", kind: "multi", label: "ทักษะเสริม", hint: "เลือกได้หลายข้อ (ไม่บังคับ)", options: [["color", "Color Grading (ปรับสี)"], ["audio", "Audio Mixing (ปรับเสียง)"], ["cover", "ทำปกคลิป (Canva / Photoshop)"]] },

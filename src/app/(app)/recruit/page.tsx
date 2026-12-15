@@ -93,6 +93,7 @@ function Detail({ app, onClose, onSaved, onDeleted }: { app: App; onClose: () =>
   const [f, setF] = useState({ interviewAt: toLocalInput(app.interviewAt), score: app.score ? String(app.score) : "", interviewNote: app.interviewNote, testBriefUrl: app.testBriefUrl, testResultUrl: app.testResultUrl, testResult: app.testResult });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [askDelete, setAskDelete] = useState(false);
   const dirty =
     f.interviewAt !== toLocalInput(app.interviewAt) || f.score !== (app.score ? String(app.score) : "") || f.interviewNote !== app.interviewNote ||
     f.testBriefUrl !== app.testBriefUrl || f.testResultUrl !== app.testResultUrl || f.testResult !== app.testResult;
@@ -110,7 +111,6 @@ function Detail({ app, onClose, onSaved, onDeleted }: { app: App; onClose: () =>
     }
   }
   async function remove() {
-    if (!confirm(`ลบใบสมัครของ ${app.fullName} ถาวร? ข้อมูลจะกู้คืนไม่ได้`)) return;
     try {
       await api(`/api/jobs?id=${app.id}`, { method: "DELETE" });
       onDeleted(app.id);
@@ -203,7 +203,17 @@ function Detail({ app, onClose, onSaved, onDeleted }: { app: App; onClose: () =>
             </ul>
           </section>
 
-          <button onClick={remove} className="flex w-full items-center justify-center gap-1.5 rounded-full border border-rose-200 bg-white py-2.5 text-sm font-medium text-rose-600"><Trash2 size={15} /> ลบใบสมัคร</button>
+          {askDelete ? (
+            <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3">
+              <p className="text-sm text-rose-800">ลบใบสมัครของ {app.fullName} ถาวร? ข้อมูลจะกู้คืนไม่ได้</p>
+              <div className="mt-2 flex gap-2">
+                <button onClick={() => setAskDelete(false)} className="flex-1 rounded-full border border-gray-200 bg-white py-2.5 text-sm font-medium text-gray-700">ยกเลิก</button>
+                <button onClick={remove} className="flex-1 rounded-full bg-rose-600 py-2.5 text-sm font-semibold text-white">ยืนยันลบ</button>
+              </div>
+            </div>
+          ) : (
+            <button onClick={() => setAskDelete(true)} className="flex w-full items-center justify-center gap-1.5 rounded-full border border-rose-200 bg-white py-2.5 text-sm font-medium text-rose-600"><Trash2 size={15} /> ลบใบสมัคร</button>
+          )}
         </div>
       </div>
     </div>

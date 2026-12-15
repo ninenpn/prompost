@@ -122,6 +122,7 @@ function QuestionInput({ q, value, other, onChange, onOther }: { q: Question; va
   const idea = (value && typeof value === "object" ? value : {}) as Record<string, string>;
   return (
     <div className="space-y-2.5 rounded-2xl bg-gray-50 p-3">
+      {q.kind === "idea" && q.intro && <p className="rounded-xl bg-sky-50 px-3 py-2 text-xs leading-relaxed text-sky-800">{q.intro}</p>}
       {IDEA_PARTS.map(([k, t, ph]) => (
         <div key={k}>
           <p className="mb-1 text-xs font-semibold text-gray-600">{t}</p>

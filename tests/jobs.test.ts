@@ -76,12 +76,11 @@ test("creator answers: needs 3 portfolio links, both ideas and a camera score", 
   assert.ok(!noCta.ok && noCta.key === "idea2");
 });
 
-test("editor answers: three style links, software (with other), wfh", () => {
-  const good = { talking: "https://x.example/1", vlog: "https://x.example/2", hardsell: "https://x.example/3", software: ["capcut", "other"], softwareOther: "Final Cut", speed: "2 ชม.", wfh: "ready" };
+test("editor answers: one portfolio list, software (with other), wfh", () => {
+  const good = { portfolio: ["https://x.example/1"], software: ["capcut", "other"], softwareOther: "Final Cut", speed: "2 ชม.", wfh: "ready" };
   const r = checkAnswers("editor", good);
   assert.ok(r.ok);
   if (r.ok) assert.equal(r.value.softwareOther, "Final Cut");
-  const badLink = checkAnswers("editor", { ...good, vlog: "my drive" });
-  assert.ok(!badLink.ok && badLink.key === "vlog");
-  assert.ok(QUESTIONS.editor.every((q) => q.key !== "portfolio"));
+  const badLink = checkAnswers("editor", { ...good, portfolio: ["my drive"] });
+  assert.ok(!badLink.ok && badLink.key === "portfolio");
 });
