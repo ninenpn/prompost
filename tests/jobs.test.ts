@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkAnswers, checkStep1, isUrl, lineKey, normalizePhone, QUESTIONS } from "../src/lib/jobs.ts";
+import { checkAnswers, checkStep1, fixUrl, isUrl, lineKey, normalizePhone, QUESTIONS } from "../src/lib/jobs.ts";
 
 // made-up applicant
 const step1 = {
@@ -45,6 +45,9 @@ test("urls must be real http(s) links", () => {
   assert.ok(!isUrl("tiktok.com/@x"));
   assert.ok(!isUrl("javascript:alert(1)"));
   assert.ok(!isUrl("https://localhost"));
+  assert.equal(fixUrl("www.tiktok.com/@x/video/1"), "https://www.tiktok.com/@x/video/1");
+  assert.equal(fixUrl("vt.tiktok.com/ZS123/"), "https://vt.tiktok.com/ZS123/");
+  assert.equal(fixUrl("my drive"), "my drive");
 });
 
 test("creator answers: needs 3 portfolio links, both ideas and a camera score", () => {

@@ -112,6 +112,13 @@ export function isUrl(s: string): boolean {
   }
 }
 
+// people paste "tiktok.com/@me/video/1" without the scheme: add it for them
+export function fixUrl(s: string): string {
+  const t = s.trim();
+  if (!t || /^https?:\/\//i.test(t)) return t;
+  return /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(t) ? `https://${t}` : t;
+}
+
 const str = (v: unknown, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const inOpt = (v: unknown, list: Opt) => (typeof v === "string" && list.some((x) => x[0] === v) ? v : "");
 
@@ -154,12 +161,12 @@ export function checkAnswers(role: JobRole, raw: unknown): { ok: true; value: An
   for (const q of QUESTIONS[role]) {
     const v = src[q.key];
     if (q.kind === "text" || q.kind === "url" || q.kind === "textarea") {
-      const s = str(v, q.kind === "textarea" ? 2000 : 300);
+      const s = q.kind === "url" ? fixUrl(str(v, 300)) : str(v, q.kind === "textarea" ? 2000 : 300);
       if (q.required && !s) return { ok: false, error: `ตอบข้อ "${q.label}"`, key: q.key };
       if (q.kind === "url" && s && !isUrl(s)) return { ok: false, error: `ลิงก์ในข้อ "${q.label}" ต้องขึ้นต้นด้วย https://`, key: q.key };
       if (s) out[q.key] = s;
     } else if (q.kind === "urls") {
-      const list = (Array.isArray(v) ? v : []).map((x) => str(x, 300)).filter(Boolean).slice(0, q.max);
+      const list = (Array.isArray(v) ? v : []).map((x) => fixUrl(str(x, 300))).filter(Boolean).slice(0, q.max);
       const bad = list.find((x) => !isUrl(x));
       if (bad) return { ok: false, error: `ลิงก์ผลงานต้องขึ้นต้นด้วย https:// (${bad.slice(0, 40)})`, key: q.key };
       if (q.required && list.length < q.min) return { ok: false, error: `ใส่ลิงก์ผลงานอย่างน้อย ${q.min} ลิงก์`, key: q.key };

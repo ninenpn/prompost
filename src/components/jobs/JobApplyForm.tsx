@@ -66,12 +66,13 @@ function Chips({ options, value, onChange, multi }: { options: Opt; value: strin
   );
 }
 
-function Field({ id, label, hint, required, children, bad }: { id: string; label: string; hint?: string; required?: boolean; children: React.ReactNode; bad?: boolean }) {
+function Field({ id, label, hint, required, children, bad }: { id: string; label: string; hint?: string; required?: boolean; children: React.ReactNode; bad?: string }) {
   return (
     <div id={`f-${id}`} className={cn("scroll-mt-24 rounded-2xl", bad && "ring-2 ring-rose-300 ring-offset-4")}>
       <label className={labelCls}>{label}{required && <span className="text-rose-500"> *</span>}</label>
       {hint && <p className="-mt-1 mb-2 text-xs leading-relaxed text-gray-500">{hint}</p>}
       {children}
+      {bad && <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{bad}</p>}
     </div>
   );
 }
@@ -175,7 +176,10 @@ export function JobApplyForm({ role, open, intro }: { role: JobRole; open: boole
     setBad(field);
     requestAnimationFrame(() => document.getElementById(`f-${field}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
-  const set1 = <K extends keyof Step1>(k: K, v: Step1[K]) => setS1((p) => ({ ...p, [k]: v }));
+  const set1 = <K extends keyof Step1>(k: K, v: Step1[K]) => {
+    setS1((p) => ({ ...p, [k]: v }));
+    if (bad === k) setBad("");
+  };
 
   async function next1() {
     const c = checkStep1(s1);
@@ -295,27 +299,27 @@ export function JobApplyForm({ role, open, intro }: { role: JobRole; open: boole
 
         {step === 1 && (
           <section className="space-y-5 rounded-2xl bg-white p-5 shadow-sm">
-            <Field id="fullName" label="ชื่อ-นามสกุล" required bad={bad === "fullName"}><input className={input} value={s1.fullName} onChange={(e) => set1("fullName", e.target.value)} maxLength={120} autoComplete="name" /></Field>
+            <Field id="fullName" label="ชื่อ-นามสกุล" required bad={bad === "fullName" ? err : ""}><input className={input} value={s1.fullName} onChange={(e) => set1("fullName", e.target.value)} maxLength={120} autoComplete="name" /></Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field id="nickname" label="ชื่อเล่น" required bad={bad === "nickname"}><input className={input} value={s1.nickname} onChange={(e) => set1("nickname", e.target.value)} maxLength={40} /></Field>
-              <Field id="age" label="อายุ" required bad={bad === "age"}><input className={input} inputMode="numeric" value={s1.age} onChange={(e) => set1("age", e.target.value.replace(/\D/g, "").slice(0, 2))} placeholder="ปี" /></Field>
+              <Field id="nickname" label="ชื่อเล่น" required bad={bad === "nickname" ? err : ""}><input className={input} value={s1.nickname} onChange={(e) => set1("nickname", e.target.value)} maxLength={40} /></Field>
+              <Field id="age" label="อายุ" required bad={bad === "age" ? err : ""}><input className={input} inputMode="numeric" value={s1.age} onChange={(e) => set1("age", e.target.value.replace(/\D/g, "").slice(0, 2))} placeholder="ปี" /></Field>
             </div>
-            <Field id="phone" label="เบอร์โทร" required bad={bad === "phone"}><input className={input} inputMode="tel" value={s1.phone} onChange={(e) => set1("phone", e.target.value)} maxLength={20} autoComplete="tel" placeholder="0812345678" /></Field>
-            <Field id="lineId" label="Line ID" hint="ใช้ติดต่อกลับเพื่อนัดสัมภาษณ์" required bad={bad === "lineId"}><input className={input} value={s1.lineId} onChange={(e) => set1("lineId", e.target.value)} maxLength={60} autoCapitalize="none" /></Field>
-            <Field id="province" label="จังหวัด / โซนที่พักอาศัย" required bad={bad === "province"}><input className={input} value={s1.province} onChange={(e) => set1("province", e.target.value)} maxLength={120} placeholder="เช่น กรุงเทพฯ – บางนา" /></Field>
-            <Field id="vehicle" label="พาหนะส่วนตัว" required bad={bad === "vehicle"}><Chips options={VEHICLES} value={s1.vehicle} onChange={(v) => set1("vehicle", v as string)} /></Field>
-            <Field id="phoneModel" label="รุ่นมือถือที่ใช้" required bad={bad === "phoneModel"}><input className={input} value={s1.phoneModel} onChange={(e) => set1("phoneModel", e.target.value)} maxLength={80} placeholder="เช่น iPhone 16 Pro" /></Field>
-            <Field id="editDevice" label="อุปกรณ์ที่ใช้ตัดต่อ" hint="เลือกได้หลายข้อ" required bad={bad === "editDevice"}><Chips multi options={EDIT_DEVICES} value={s1.editDevice} onChange={(v) => set1("editDevice", v as string[])} /></Field>
-            <Field id="startWhen" label="พร้อมเริ่มงานเมื่อไหร่" required bad={bad === "startWhen"}><Chips options={START_WHEN} value={s1.startWhen} onChange={(v) => set1("startWhen", v as string)} /></Field>
-            <Field id="expectedSalary" label="เงินเดือนที่คาดหวัง (บาท)" required bad={bad === "expectedSalary"}><input className={input} inputMode="numeric" value={s1.expectedSalary} onChange={(e) => set1("expectedSalary", e.target.value)} maxLength={40} placeholder="เช่น 18,000" /></Field>
+            <Field id="phone" label="เบอร์โทร" required bad={bad === "phone" ? err : ""}><input className={input} inputMode="tel" value={s1.phone} onChange={(e) => set1("phone", e.target.value)} maxLength={20} autoComplete="tel" placeholder="0812345678" /></Field>
+            <Field id="lineId" label="Line ID" hint="ใช้ติดต่อกลับเพื่อนัดสัมภาษณ์" required bad={bad === "lineId" ? err : ""}><input className={input} value={s1.lineId} onChange={(e) => set1("lineId", e.target.value)} maxLength={60} autoCapitalize="none" /></Field>
+            <Field id="province" label="จังหวัด / โซนที่พักอาศัย" required bad={bad === "province" ? err : ""}><input className={input} value={s1.province} onChange={(e) => set1("province", e.target.value)} maxLength={120} placeholder="เช่น กรุงเทพฯ – บางนา" /></Field>
+            <Field id="vehicle" label="พาหนะส่วนตัว" required bad={bad === "vehicle" ? err : ""}><Chips options={VEHICLES} value={s1.vehicle} onChange={(v) => set1("vehicle", v as string)} /></Field>
+            <Field id="phoneModel" label="รุ่นมือถือที่ใช้" required bad={bad === "phoneModel" ? err : ""}><input className={input} value={s1.phoneModel} onChange={(e) => set1("phoneModel", e.target.value)} maxLength={80} placeholder="เช่น iPhone 16 Pro" /></Field>
+            <Field id="editDevice" label="อุปกรณ์ที่ใช้ตัดต่อ" hint="เลือกได้หลายข้อ" required bad={bad === "editDevice" ? err : ""}><Chips multi options={EDIT_DEVICES} value={s1.editDevice} onChange={(v) => set1("editDevice", v as string[])} /></Field>
+            <Field id="startWhen" label="พร้อมเริ่มงานเมื่อไหร่" required bad={bad === "startWhen" ? err : ""}><Chips options={START_WHEN} value={s1.startWhen} onChange={(v) => set1("startWhen", v as string)} /></Field>
+            <Field id="expectedSalary" label="เงินเดือนที่คาดหวัง (บาท)" required bad={bad === "expectedSalary" ? err : ""}><input className={input} inputMode="numeric" value={s1.expectedSalary} onChange={(e) => set1("expectedSalary", e.target.value)} maxLength={40} placeholder="เช่น 18,000" /></Field>
           </section>
         )}
 
         {step === 2 && (
           <section className="space-y-6 rounded-2xl bg-white p-5 shadow-sm">
             {questions.map((q) => (
-              <Field key={q.key} id={q.key} label={q.label} hint={q.hint} required={q.required} bad={bad === q.key}>
-                <QuestionInput q={q} value={ans[q.key]} other={ans[`${q.key}Other`] as string | undefined} onChange={(v) => setAns((p) => ({ ...p, [q.key]: v }))} onOther={(v) => setAns((p) => ({ ...p, [`${q.key}Other`]: v }))} />
+              <Field key={q.key} id={q.key} label={q.label} hint={q.hint} required={q.required} bad={bad === q.key ? err : ""}>
+                <QuestionInput q={q} value={ans[q.key]} other={ans[`${q.key}Other`] as string | undefined} onChange={(v) => { setAns((p) => ({ ...p, [q.key]: v })); if (bad === q.key) setBad(""); }} onOther={(v) => setAns((p) => ({ ...p, [`${q.key}Other`]: v }))} />
               </Field>
             ))}
           </section>
@@ -347,7 +351,7 @@ export function JobApplyForm({ role, open, intro }: { role: JobRole; open: boole
           </>
         )}
 
-        {err && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{err}</p>}
+        {err && !bad && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{err}</p>}
 
         {step > 0 && (
           <div className="flex gap-3">
