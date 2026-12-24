@@ -14,6 +14,7 @@ export const LIMITS = {
   shopSlipPerIpHour: { max: 20, windowMs: HOUR },
   waitlistPerIpHour: { max: 5, windowMs: HOUR },
   jobApplyPerIpHour: { max: 5, windowMs: HOUR },
+  feedbackPerIpHour: { max: 300, windowMs: HOUR }, // everyone at the event shares the venue's Wi-Fi
   jobCheckPerIp: { max: 30, windowMs: 15 * MIN },
   shopLookupPerIp: { max: 60, windowMs: 15 * MIN },
   pinFailPerIp: { max: 30, windowMs: 15 * MIN }, // client-link PINs, on top of the per-link lock

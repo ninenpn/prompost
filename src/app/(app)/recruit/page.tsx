@@ -20,6 +20,8 @@ import {
   type JobRole,
   type JobStatus,
 } from "@/lib/jobs";
+import { FeedbackPanel } from "@/components/feedback/FeedbackPanel";
+import { EVENTS } from "@/lib/feedback";
 import { cn } from "@/lib/utils";
 
 type HistoryItem = { at: string; by: string; from: string; to: string };
@@ -267,6 +269,7 @@ export default function RecruitPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [editIntro, setEditIntro] = useState<JobRole | null>(null);
   const [toast, setToast] = useState("");
+  const [tab, setTab] = useState<"jobs" | "feedback">("jobs");
 
   const load = useCallback(async () => {
     try {
@@ -318,6 +321,12 @@ export default function RecruitPage() {
     <>
       <Topbar title="รับสมัครงาน" subtitle="Editor · Content Creator" />
       <div className="mx-auto w-full max-w-5xl flex-1 space-y-4 p-4 pb-24 sm:p-6">
+        <div className="flex gap-5 border-b border-gray-200">
+          {([["jobs", "ใบสมัครงาน"], ["feedback", "แบบประเมินกิจกรรม"]] as const).map(([k, t]) => (
+            <button key={k} onClick={() => setTab(k)} className={cn("-mb-px border-b-2 pb-2.5 text-sm font-semibold", tab === k ? "border-brand-500 text-gray-900" : "border-transparent text-gray-500")}>{t}</button>
+          ))}
+        </div>
+        {tab === "feedback" ? Object.values(EVENTS).map((ev) => <FeedbackPanel key={ev.key} event={ev} onToast={setToast} />) : <>
         {err && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{err}</p>}
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -388,6 +397,7 @@ export default function RecruitPage() {
             ))}
           </div>
         )}
+        </>}
       </div>
 
       {current && (

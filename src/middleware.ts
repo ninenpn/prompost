@@ -17,6 +17,7 @@ const PUBLIC_PREFIXES = [
   "/gift", // public gift shop order page
   "/waitlist", // public PromPost early-access sign-up page
   "/jobs/", // public job application forms (/jobs/editor, /jobs/creator, /jobs/done)
+  "/feedback/", // public event evaluation forms (QR code)
   "/quote",
   "/invoice",
   "/receipt",
