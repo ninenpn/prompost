@@ -11,7 +11,7 @@ export type FeedbackQuestion =
   | { key: string; kind: "single"; label: string; hint?: string; required: boolean; options: Options }
   | { key: string; kind: "text"; label: string; hint?: string; required: boolean; placeholder?: string };
 
-export type FeedbackEvent = { key: string; title: string; subtitle: string; intro: string; questions: FeedbackQuestion[] };
+export type FeedbackEvent = { key: string; title: string; subtitle: string; intro: string; video?: { driveId: string; title: string }; questions: FeedbackQuestion[] };
 
 const BK_ACTIVITIES = [
   ["opening", "พิธีเปิด"],
@@ -31,6 +31,7 @@ export const EVENTS: Record<string, FeedbackEvent> = {
     title: "ประเมินกิจกรรม Outing บริษัท BK",
     subtitle: "หุบป่าตาด · At The Mountain · 2 วัน 1 คืน",
     intro: "ขอบคุณที่มาสนุกด้วยกัน ช่วยบอกเราหน่อยว่าอะไรดี อะไรควรปรับ เพื่อให้ครั้งหน้าดีกว่าเดิม ใช้เวลาประมาณ 3 นาที ไม่ต้องใส่ชื่อก็ได้",
+    video: { driveId: "19ZMO5wbrPFgV5A6HCIfWivZN_JWDNvo_", title: "VTR Outing 2026 หุบป่าตาด" },
     questions: [
       { key: "overall", kind: "score", label: "ภาพรวมของงานครั้งนี้", required: true },
       { key: "activities", kind: "ratings", label: "ให้คะแนนแต่ละกิจกรรม", hint: "1 = ควรปรับปรุง · 5 = ดีมาก", required: true, items: BK_ACTIVITIES },

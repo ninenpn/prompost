@@ -135,6 +135,17 @@ export function FeedbackForm({ event, open }: { event: FeedbackEvent; open: bool
       <div className="space-y-4 p-4 sm:p-5">
         <p className="px-1 text-[15px] leading-relaxed text-gray-700">{event.intro}</p>
 
+        {event.video && (
+          <section className="overflow-hidden rounded-2xl bg-white shadow-sm">
+            {/* view only: no popups from the player, and the Drive pop-out button is covered */}
+            <div className="relative">
+              <iframe src={`https://drive.google.com/file/d/${event.video.driveId}/preview`} title={event.video.title} className="aspect-video w-full bg-black" sandbox="allow-scripts allow-same-origin" allow="autoplay; fullscreen" allowFullScreen />
+              <div aria-hidden className="absolute right-0 top-0 h-16 w-16" />
+            </div>
+            <h2 className="px-4 py-3 text-sm font-bold">{event.video.title}</h2>
+          </section>
+        )}
+
         {event.questions.map((q) => {
           const v = a[q.key];
           return (
