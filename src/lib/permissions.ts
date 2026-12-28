@@ -20,7 +20,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, { label: string; hint: str
   staffList: { label: "รายชื่อพนักงาน", hint: "เห็นรายชื่อและตำแหน่งของทีมงานทั้งหมด" },
   othersPayroll: { label: "เงินเดือนของคนอื่น", hint: "เห็นตารางเงินเดือนของพนักงานทุกคน" },
   mc: { label: "หน้า MC", hint: "ดูโปรไฟล์ MC (รวมเบอร์โทร/Line) และสร้างชุดเสนอลูกค้า" },
-  studio: { label: "AI สคริปต์", hint: "ดู/แก้ข้อมูล context ลูกค้าสำหรับ AI และใช้เมนู AI สคริปต์" },
+  studio: { label: "AI สคริปต์", hint: "ดู/แก้ข้อมูล context ลูกค้าสำหรับ AI ใช้เมนู AI สคริปต์ และดูผลค้นหาไอเดีย" },
   recruit: { label: "รับสมัครงาน", hint: "ดูใบสมัคร Editor / Content Creator (มีเบอร์โทร/Line ผู้สมัคร) อัปเดตสถานะและผลสัมภาษณ์" },
 };
 

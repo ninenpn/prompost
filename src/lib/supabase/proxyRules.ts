@@ -97,9 +97,10 @@ type ProxyInput = {
 };
 
 // Server-only tables (logins, workspaces, join requests, client-link PINs, rate counters) and
-// login secrets: never named anywhere in a proxied request — not as a table, not embedded
+// login secrets, and research jobs (linked to clients, so embeddable): never named anywhere in a
+// proxied request — not as a table, not embedded
 // (`staff?select=accounts(...)`, `account_id(...)`), not as a filter on an embedded column.
-const SERVER_ONLY = /\b(accounts|workspaces|workspace_join_requests|client_portal_pins|auth_rate_events|password_hash|pin_hash|account_id|created_by_account)\b|workspace_id\s*[(!]/i;
+const SERVER_ONLY = /\b(accounts|workspaces|workspace_join_requests|client_portal_pins|auth_rate_events|password_hash|pin_hash|account_id|created_by_account|research_jobs)\b|workspace_id\s*[(!]/i;
 
 // Upsert that overwrites an existing row (Prefer: resolution=merge-duplicates) is an update in
 // disguise; outside the owner it's allowed only where it can't do more than a PATCH could.

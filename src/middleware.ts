@@ -71,7 +71,7 @@ export async function middleware(request: NextRequest) {
         ? "financialTotals"
         : pathname === "/mc" || pathname.startsWith("/mc/")
           ? "mc"
-          : pathname === "/studio" || pathname.startsWith("/studio/")
+          : pathname === "/studio" || pathname.startsWith("/studio/") || pathname === "/research" || pathname.startsWith("/research/")
             ? "studio"
             : pathname === "/recruit" || pathname.startsWith("/recruit/")
               ? "recruit"

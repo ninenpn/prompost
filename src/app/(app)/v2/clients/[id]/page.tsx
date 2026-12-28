@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Clapperboard, ExternalLink, Info, MessagesSquare, Palette, Sparkles, Wallet } from "lucide-react";
+import { Camera, Clapperboard, ExternalLink, Info, MessagesSquare, Palette, Sparkles, Telescope, Wallet } from "lucide-react";
 import { Topbar } from "@/components/layout/Topbar";
 import { LoadingView } from "@/components/ui/LoadingView";
 import { AppGrid, FeatureTile, initials } from "@/components/v2/AppGrid";
@@ -48,6 +48,7 @@ export default function V2ClientHome() {
           <FeatureTile href={`/v2/clients/${id}/ci`} label="CI Brand" icon={Palette} color="pink" />
           <FeatureTile href={`/clients/${id}/info`} label="ข้อมูลลูกค้า" icon={Info} color="gray" />
           {canStudio && <FeatureTile href={`/clients/${id}/context`} label="บริบท AI" icon={Sparkles} color="violet" />}
+          {canStudio && <FeatureTile href={`/research?client=${id}`} label="ค้นหาไอเดีย" icon={Telescope} color="blue" />}
           {client.portalEnabled ? (
             <FeatureTile href={clientLinkPath(client)} label="ดูลิงก์ลูกค้า" icon={ExternalLink} color="teal" external />
           ) : (
