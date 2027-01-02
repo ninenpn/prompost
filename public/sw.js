@@ -4,7 +4,7 @@
 // so it can't ever intercept/break a mutation — that's handled separately by
 // the app-level offline queue (src/lib/offline/*).
 
-const CACHE_NAME = "prompost-shell-v2";
+const CACHE_NAME = "prompost-shell-v3";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -45,7 +45,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Static assets: stale-while-revalidate.
+  // Only files that never change under the same name may be answered from the cache. Everything
+  // else — above all Next.js page data (?_rsc=…), which carries clip statuses — goes to the
+  // network, or a screen shows what was true last time.
+  if (!url.pathname.startsWith("/_next/static/") && !/\.(png|jpe?g|svg|ico|webp|woff2?)$/.test(url.pathname)) return;
+
   event.respondWith(
     caches.match(req).then((cached) => {
       const network = fetch(req)

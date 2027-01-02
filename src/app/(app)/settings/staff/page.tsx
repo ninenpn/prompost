@@ -496,7 +496,7 @@ export default function StaffSettingsPage() {
               <span className="text-xs text-gray-400">ใช้กับรายชื่อ วันลา และเงินเดือนด้านล่าง</span>
             </div>
           )}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {shownStaff.map((s) => (
               <Card key={s.id} className="flex items-center gap-3">
                 <StaffAvatar staff={s} />

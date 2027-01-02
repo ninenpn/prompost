@@ -89,6 +89,14 @@ export function settle(task: FlowTask): FlowResult {
   return { type, status, revisionCount, moved: type !== startType || status !== startStatus };
 }
 
+// The fields that differ between what was loaded and what is being saved. Writing the whole form
+// would undo anything that happened meanwhile (a client approving the clip, a new draft).
+export function changedFields<T extends object>(before: T, after: T): Partial<T> {
+  const out: Partial<T> = {};
+  for (const k of Object.keys(after) as (keyof T)[]) if (JSON.stringify(before[k]) !== JSON.stringify(after[k])) out[k] = after[k];
+  return out;
+}
+
 // Picking a stage by hand starts it at its default sub-status.
 export function enterStage(stage: string, task: Pick<FlowTask, "footageUrl" | "revisionCount" | "skipClient">): FlowResult {
   return settle({ ...task, type: stage, status: defaultStatusFor(stage) });

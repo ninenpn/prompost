@@ -6,7 +6,7 @@
 import { listClients, updateTaskRow } from "@/lib/supabase/queries";
 import type { Task } from "@/lib/types";
 import { rememberUndo } from "@/lib/undo";
-import { enterStage, isInternalClient, settle } from "@/lib/workflow";
+import { changedFields, enterStage, isInternalClient, settle } from "@/lib/workflow";
 
 export type TaskEventName = "assigned" | "editor_assigned" | "stage_changed" | "qc_revise";
 
@@ -34,7 +34,8 @@ export async function saveTaskWithFlow(prev: Task, next: Task): Promise<Task> {
   await listClients().catch(() => []); // (cached) learns which clients are our own work
   const s = settle({ type: next.type, status: next.status, footageUrl: next.footageUrl, revisionCount: next.revisionCount, skipClient: isInternalClient(next.clientId) });
   const saved: Task = { ...next, type: s.type, status: s.status };
-  await updateTaskRow(saved.id, saved);
+  const changed = changedFields(prev, saved);
+  if (Object.keys(changed).length) await updateTaskRow(saved.id, changed);
   rememberUndo(prev, saved);
   announceChanges(prev, saved);
   return saved;

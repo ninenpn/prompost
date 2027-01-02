@@ -9,6 +9,7 @@ import { ReviewFeed, clock, type FeedComment, type FeedItem } from "@/components
 export function PortalReviewFeed({ clientKey }: { clientKey: string }) {
   const [items, setItems] = useState<FeedItem[] | null>(null);
   const [error, setError] = useState("");
+  const [noFile, setNoFile] = useState<{ id: string; title: string }[]>([]);
   const [toast, setToast] = useState("");
   const [sent, setSent] = useState<{ taskId: string; title: string; stage: string; rounds: { round: number; brief: string; at: string }[] }[]>([]);
   const [showSent, setShowSent] = useState(false);
@@ -23,6 +24,7 @@ export function PortalReviewFeed({ clientKey }: { clientKey: string }) {
       const list: FeedItem[] = data.items;
       setItems(first ? [...list.filter((i) => i.taskId === first), ...list.filter((i) => i.taskId !== first)] : list);
       setSent(data.sent ?? []);
+      setNoFile(data.withoutDraft ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "โหลดไม่สำเร็จ");
     }
@@ -77,8 +79,18 @@ export function PortalReviewFeed({ clientKey }: { clientKey: string }) {
       {items.length === 0 ? (
         <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-white/70">
           <Inbox size={36} />
-          <p className="text-sm">ไม่มีคลิปรอคุณตรวจตอนนี้</p>
-          <p className="text-xs text-white/40">ดูสถานะคลิปทั้งหมดได้ที่หน้าโปรไฟล์ (แถบด้านล่าง)</p>
+          {noFile.length === 0 ? (
+            <>
+              <p className="text-sm">ไม่มีคลิปรอคุณตรวจตอนนี้</p>
+              <p className="text-xs text-white/40">ดูสถานะคลิปทั้งหมดได้ที่หน้าโปรไฟล์ (แถบด้านล่าง)</p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm">มี {noFile.length} คลิปรออนุมัติ แต่ทีมงานยังไม่ได้แนบวิดีโอให้ดูในหน้านี้</p>
+              <p className="max-h-40 overflow-y-auto text-xs text-white/50">{noFile.map((t) => t.title).join(" · ")}</p>
+              <a href={window.location.pathname.replace(/\/review$/, "/all")} className="rounded-full bg-white px-4 py-2 text-sm font-medium text-gray-900">ดูรายการและอนุมัติ</a>
+            </>
+          )}
         </div>
       ) : (
         <ReviewFeed items={items} variant="client" onPass={pass} onComment={comment} onRevise={revise} onDeleteComment={removeNote} />
