@@ -23,5 +23,8 @@ jobs:
           fi
           curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://prompost.app/api/cron/line-digest
           echo
+          # backup sender for queued personal LINE messages (Supabase Cron does it every 5 minutes)
+          curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://prompost.app/api/cron/line-outbox || echo "::warning::line-outbox failed"
+          echo
           # same hourly poke refreshes the MC profiles from the Google Sheet
           curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://prompost.app/api/cron/mc-sync || echo "::warning::mc-sync failed (see the MC page for the reason)"

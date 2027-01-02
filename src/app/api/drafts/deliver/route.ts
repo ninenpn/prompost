@@ -1,6 +1,7 @@
 import { alertLine } from "@/lib/lineDigest";
 import { NextResponse, type NextRequest } from "next/server";
 import { isUuid } from "@/lib/aiApi";
+import { queueClientFinal } from "@/lib/lineNotifyServer";
 import { caller, callerDb, signedDraftUrl, taskForCaller } from "@/lib/draftsServer";
 
 export const dynamic = "force-dynamic";
@@ -49,5 +50,6 @@ export async function POST(request: NextRequest) {
   }
   const { data: client } = await db.from("clients").select("name").eq("id", task.client_id).maybeSingle();
   await alertLine(db, "editor", `📦 ส่งไฟล์ Final ขึ้น Drive แล้ว: ${client?.name ?? ""} · ${task.title}`).catch(() => 0);
+  await queueClientFinal(db, task, finalUrl.trim()).catch((err) => console.error("line final", err));
   return NextResponse.json({ ok: true, removed: drafts?.length ?? 0 });
 }

@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { chatIdOf, extractLinkCode, repliesFor, verifyLineSignature } from "@/lib/lineWebhook";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { DIGEST_TOPICS } from "@/lib/alerts";
+import { extractPersonCode } from "@/lib/lineFlow";
+import { redeemCode, unlinkChat } from "@/lib/lineNotifyServer";
+import { hashKey, record, tooMany } from "@/lib/rateLimit";
+import { LIMITS } from "@/lib/rateLimitRules";
 
 export const dynamic = "force-dynamic";
 
@@ -48,13 +52,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "invalid JSON" }, { status: 400 });
   }
 
+  // blocked or removed: stop sending there
+  for (const e of body.events ?? []) {
+    const chat = chatIdOf(e.source);
+    if (chat && (e.type === "unfollow" || e.type === "leave")) await unlinkChat(chat);
+  }
+
   const token = process.env.LINE_CHANNEL_ACCESS_TOKEN;
   if (token) {
     const replies: { replyToken: string; text: string }[] = [];
     const events = body.events ?? [];
     for (const e of events) {
       const code = e.type === "message" && e.message?.type === "text" ? extractLinkCode(e.message.text) : null;
-      if (code && e.replyToken) replies.push({ replyToken: e.replyToken, text: await linkReply(code, chatIdOf(e.source), Boolean(e.source?.groupId || e.source?.roomId)) });
+      const isGroup = Boolean(e.source?.groupId || e.source?.roomId);
+      if (code && e.replyToken) replies.push({ replyToken: e.replyToken, text: await linkReply(code, chatIdOf(e.source), isGroup) });
+      const person = e.type === "message" && e.message?.type === "text" ? extractPersonCode(e.message.text) : null;
+      const chat = chatIdOf(e.source);
+      if (person && chat && e.replyToken) {
+        const key = hashKey(chat);
+        if (await tooMany("line-link", key, LIMITS.lineLinkPerChatHour)) continue;
+        await record("line-link", key);
+        replies.push({ replyToken: e.replyToken, text: await redeemCode(person, chat, isGroup) });
+      }
     }
     replies.push(...repliesFor(events));
     for (const r of replies) {

@@ -57,4 +57,6 @@ export const SCHEMA_EXPECTATIONS: { table: string; columns: string; migration: s
   { table: "clients", columns: "branch_id, lifecycle", migration: "0073" },
   { table: "staff", columns: "branch_id", migration: "0073" },
   { table: "tasks", columns: "branch_id", migration: "0073" },
+  { table: "clients", columns: "line_notify, needs_4k", migration: "0077" },
+  { table: "line_outbox", columns: "dedupe_key, stage_key, send_after", migration: "0077" },
 ];

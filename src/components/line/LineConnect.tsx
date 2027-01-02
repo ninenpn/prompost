@@ -1,0 +1,52 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { CheckCircle2, MessageCircle } from "lucide-react";
+import { LinkCodeBox, lineApi } from "./shared";
+
+// "Connect my LINE" on a person's own page. Hidden while LINE isn't switched on.
+export function LineConnect() {
+  const [state, setState] = useState<{ available: boolean; linkedAt: string | null } | null>(null);
+  const [code, setCode] = useState<{ code: string; url: string | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => lineApi<{ available: boolean; linkedAt: string | null }>("/api/line/me").then(setState).catch(() => {}), []);
+  useEffect(() => void load(), [load]);
+  // after sending the code in LINE the person comes back here
+  useEffect(() => {
+    if (!code) return;
+    const t = setInterval(() => lineApi<{ available: boolean; linkedAt: string | null }>("/api/line/me").then((s) => { if (s.linkedAt) { setState(s); setCode(null); } }).catch(() => {}), 4000);
+    return () => clearInterval(t);
+  }, [code]);
+
+  if (!state?.available) return null;
+
+  async function run(fn: () => Promise<void>) {
+    setBusy(true);
+    try {
+      await fn();
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : "ทำรายการไม่สำเร็จ");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2 rounded-2xl border border-gray-100 bg-white p-3 shadow-card">
+      <div className="flex items-center gap-2.5">
+        {state.linkedAt ? <CheckCircle2 size={20} className="shrink-0 text-emerald-600" /> : <MessageCircle size={20} className="shrink-0 text-[#06c755]" />}
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-gray-900">{state.linkedAt ? "เชื่อม LINE แล้ว" : "รับแจ้งเตือนงานทาง LINE"}</p>
+          <p className="text-xs text-gray-500">{state.linkedAt ? "งานที่เกี่ยวกับคุณจะแจ้งเข้าแชต" : "เชื่อมครั้งเดียว งานเข้า/สั่งแก้/รอตรวจ จะแจ้งในแชต"}</p>
+        </div>
+        {state.linkedAt ? (
+          <button disabled={busy} onClick={() => window.confirm("เลิกรับแจ้งเตือนทาง LINE?") && run(async () => { await lineApi("/api/line/me", { method: "DELETE" }); await load(); })} className="shrink-0 text-xs text-gray-400 hover:text-red-600">เลิกเชื่อม</button>
+        ) : (
+          <button disabled={busy} onClick={() => run(async () => setCode(await lineApi("/api/line/me", { method: "POST" })))} className="shrink-0 rounded-lg bg-[#06c755] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">เชื่อม LINE</button>
+        )}
+      </div>
+      {code && !state.linkedAt && <LinkCodeBox code={code.code} url={code.url} />}
+    </div>
+  );
+}

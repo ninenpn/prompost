@@ -9,6 +9,7 @@ import { PALETTE, type ColorStem } from "@/lib/colors";
 import { clientLinkPath } from "@/lib/slug";
 import { cn } from "@/lib/utils";
 import { useV2Client } from "./useV2Client";
+import { ClientLine } from "@/components/line/ClientLine";
 
 // New UI: one client's home — a grid of what you can do for this client.
 export default function V2ClientHome() {
@@ -56,6 +57,7 @@ export default function V2ClientHome() {
           <FeatureTile href={`/v2/clients/${id}/history`} label="ประวัติการคุย" icon={MessagesSquare} color="amber" />
           {canMoney && <FeatureTile href={`/v2/clients/${id}/money`} label="บัญชี" icon={Wallet} color="emerald" />}
         </AppGrid>
+        <ClientLine clientId={id} />
       </div>
     </>
   );

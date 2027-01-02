@@ -1,5 +1,6 @@
 "use client";
 
+import { LineConnect } from "@/components/line/LineConnect";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -288,6 +289,11 @@ export function MyWork({ name }: { name: string }) {
         </div>
       </header>
 
+      {view === "list" && (
+        <div className="mx-auto max-w-3xl px-4 pt-4 empty:hidden">
+          <LineConnect />
+        </div>
+      )}
       {view === "list" && contract && contract.target > 0 && (
         <div className="mx-auto max-w-3xl px-4 pt-4">
           <div className="rounded-2xl border border-gray-100 bg-white px-4 py-3 text-sm text-gray-700 shadow-card">

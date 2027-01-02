@@ -1,5 +1,6 @@
 "use client";
 
+import { LineTeamStatus } from "@/components/line/LineTeamStatus";
 import { useEffect, useState } from "react";
 import { CheckCircle2, MessageCircle, RefreshCw, XCircle } from "lucide-react";
 import { DigestCopyButton } from "@/components/layout/DigestCopyButton";
@@ -325,6 +326,7 @@ export default function SystemPage() {
           </button>
         </div>
 
+        <LineTeamStatus />
         <LineDigestCard />
         <LineChannelsCard />
 
