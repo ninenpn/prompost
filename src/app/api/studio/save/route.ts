@@ -7,7 +7,7 @@ import { bangkokDay, addDays } from "@/lib/alerts";
 export const dynamic = "force-dynamic";
 
 // "ลงระบบ" from the AI Studio check page. Session + the AI Studio permission.
-//   create: new clips as Plan (waiting for the client) with a TEMPORARY date — duplicate titles for the client are refused
+//   create: new clips as Plan (waiting for the client) with a TEMPORARY date (and a post date when given) — duplicate titles for the client are refused
 //   update: replace a clip's script, only if it is still exactly what the page loaded (compare-and-set)
 export async function POST(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
@@ -36,6 +36,7 @@ export async function POST(request: NextRequest) {
         dueDate: temp,
         script: t.script,
         notes: t.notes ?? null,
+        postDate: t.postDate ?? null,
         shots: Array.isArray(t.shots) ? t.shots : [],
       })),
     );
