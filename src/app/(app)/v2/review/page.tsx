@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "@/components/ui/Link";
 import { ArrowLeft, CheckCircle2, Download, Inbox, Play, Upload, X } from "lucide-react";
 import { DraftUploadButton } from "@/components/v2/DraftUploadButton";
 import { useAuth } from "@/lib/auth/AuthContext";
@@ -16,15 +17,19 @@ import { rememberUndo } from "@/lib/undo";
 import { cn } from "@/lib/utils";
 
 type DeliverItem = FeedItem;
+type TrackItem = FeedItem & { brief?: string; editDate?: string | null };
+type Tab = "review" | "client" | "revise" | "deliver";
 
 // New UI "ตรวจงาน": a story row of clients with drafts waiting (ALL first), then
-// a TikTok-style feed of the drafts. Below the feed: clips the client approved
-// that still need to go to Drive.
+// a TikTok-style feed of the drafts. The other tabs follow the rest of the
+// clips: waiting for the client, waiting for changes, waiting to go to Drive.
 export default function V2ReviewPage() {
   const [items, setItems] = useState<FeedItem[]>([]);
   const [deliver, setDeliver] = useState<DeliverItem[]>([]);
+  const [waiting, setWaiting] = useState<TrackItem[]>([]);
+  const [revising, setRevising] = useState<TrackItem[]>([]);
   const [filter, setFilter] = useState<string>("all");
-  const [tab, setTab] = useState<"review" | "deliver">("review");
+  const [tab, setTab] = useState<Tab>("review");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
@@ -39,6 +44,8 @@ export default function V2ReviewPage() {
       if (!res.ok) throw new Error(data.error ?? String(res.status));
       setItems(data.review);
       setDeliver(data.deliver);
+      setWaiting(data.client);
+      setRevising(data.revise);
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "โหลดไม่สำเร็จ");
@@ -117,14 +124,21 @@ export default function V2ReviewPage() {
           {tab === "review" && clients.length > 0 && !stories && (
             <button onClick={() => setStories(true)} className="rounded-lg border border-gray-200 px-2 py-1.5 text-xs font-medium text-gray-600">ลูกค้า ▾</button>
           )}
-          <div className="ml-auto grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-0.5 text-xs font-medium">
-            <button onClick={() => setTab("review")} className={cn("rounded-md px-3 py-1.5", tab === "review" ? "bg-white text-brand-700 shadow-sm" : "text-gray-500")}>
-              รอ QC ({items.length})
+        </div>
+        <div className="grid grid-cols-4 gap-1 rounded-lg bg-gray-100 p-0.5 text-[11px] font-medium sm:text-xs">
+          {([["review", "รอ QC", items.length], ["client", "รอลูกค้าตรวจ", waiting.length], ["revise", "รอแก้", revising.length], ["deliver", "รอส่ง Drive", deliver.length]] as const).map(([k, label, n]) => (
+            <button
+              key={k}
+              onClick={() => {
+                setTab(k);
+                if (k !== tab) load(); // clips move between the tabs while the page is open
+              }}
+              className={cn("rounded-md px-1 py-1", tab === k ? "bg-white text-brand-700 shadow-sm" : "text-gray-500")}
+            >
+              <span className="block text-sm font-semibold tabular-nums">{loading ? "…" : n}</span>
+              <span className="block truncate">{label}</span>
             </button>
-            <button onClick={() => setTab("deliver")} className={cn("rounded-md px-3 py-1.5", tab === "deliver" ? "bg-white text-brand-700 shadow-sm" : "text-gray-500")}>
-              รอส่ง Drive ({deliver.length})
-            </button>
-          </div>
+          ))}
         </div>
         {tab === "review" && clients.length > 0 && stories && (
           <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
@@ -166,6 +180,10 @@ export default function V2ReviewPage() {
           ) : (
             <ReviewFeed items={shown} variant="team" onFeedScroll={() => setStories(false)} onPass={pass} onComment={comment} onRevise={revise} onDeleteComment={removeComment} />
           )
+        ) : tab === "client" ? (
+          <TrackList key="client" items={waiting} empty="ไม่มีคลิปรอลูกค้าตรวจ" note="ส่งให้ลูกค้าแล้ว ยังไม่อนุมัติ — กดชื่อลูกค้าเพื่อเข้าหน้าลูกค้า (มีลิงก์ไว้ส่งตาม)" />
+        ) : tab === "revise" ? (
+          <TrackList key="revise" items={revising} empty="ไม่มีคลิปรอแก้" note="ถูกส่งกลับให้แก้ (จาก QC หรือลูกค้า) — Editor อัปเวอร์ชันใหม่แล้วจะกลับไปที่ รอ QC" />
         ) : (
           <DeliverList items={deliver} onDone={(id) => setDeliver((p) => p.filter((x) => x.taskId !== id))} />
         )}
@@ -243,17 +261,70 @@ function DeliverList({ items: all, onDone }: { items: DeliverItem[]; onDone: (ta
           </div>
         </div>
       ))}
-      {preview && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/85 p-4" onClick={() => setPreview(null)}>
-          <div className="w-full max-w-md text-center text-white">
-            <p className="truncate text-sm font-semibold">{preview.clientName}</p>
-            <p className="truncate text-xs text-white/70">{preview.title} · v{preview.draft.version}</p>
+      {preview && <ClipPreview item={preview} onClose={() => setPreview(null)} />}
+    </div>
+  );
+}
+
+function ClipPreview({ item, onClose }: { item: FeedItem; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/85 p-4" onClick={onClose}>
+      <div className="w-full max-w-md text-center text-white">
+        <p className="truncate text-sm font-semibold">{item.clientName}</p>
+        <p className="truncate text-xs text-white/70">{item.title} · v{item.draft.version}</p>
+      </div>
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+      <video src={item.draft.url} controls autoPlay playsInline onClick={(e) => e.stopPropagation()} className="max-h-[75dvh] max-w-full rounded-xl bg-black" />
+      <button onClick={onClose} className="rounded-full bg-white px-5 py-2 text-sm font-medium text-gray-900">ปิด</button>
+    </div>
+  );
+}
+
+// Follow-up lists (waiting for the client / for changes): everyone's clips, grouped by client.
+function TrackList({ items: all, empty, note }: { items: TrackItem[]; empty: string; note: string }) {
+  const auth = useAuth();
+  const [scope, setScope] = useState<"all" | "mine">("all");
+  const [preview, setPreview] = useState<TrackItem | null>(null);
+  const mine = all.filter((i) => i.editorId === auth.staffId);
+  const items = [...(scope === "mine" ? mine : all)].sort((a, b) => a.clientName.localeCompare(b.clientName, "th") || (a.editDate ?? "").localeCompare(b.editDate ?? ""));
+  if (all.length === 0)
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-2 text-white/70">
+        <CheckCircle2 size={36} />
+        <p className="text-sm">{empty}</p>
+      </div>
+    );
+  return (
+    <div className="h-full space-y-3 overflow-y-auto bg-gray-50 p-4">
+      <p className="text-xs text-gray-500">{note}</p>
+      <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-0.5 text-xs font-medium">
+        <button onClick={() => setScope("all")} className={cn("rounded-md py-1.5", scope === "all" ? "bg-white text-brand-700 shadow-sm" : "text-gray-500")}>ทั้งหมด ({all.length})</button>
+        <button onClick={() => setScope("mine")} className={cn("rounded-md py-1.5", scope === "mine" ? "bg-white text-brand-700 shadow-sm" : "text-gray-500")}>คลิปที่ฉันตัด ({mine.length})</button>
+      </div>
+      {items.length === 0 && <p className="py-6 text-center text-sm text-gray-400">ไม่มีคลิปของคุณในรายการนี้</p>}
+      {items.map((it) => (
+        <div key={it.taskId} className="space-y-2 rounded-2xl border border-gray-100 bg-white p-3 shadow-card">
+          <div className="flex items-center gap-2">
+            <ClientAvatar item={it} size="h-9 w-9" />
+            <div className="min-w-0 flex-1">
+              <Link href={`/v2/clients/${it.clientId}`} className="block truncate text-sm font-semibold text-gray-900">{it.clientName}</Link>
+              <p className="truncate text-xs text-gray-500">{it.title}</p>
+              <p className="truncate text-[11px] text-gray-400">
+                Editor: {it.editorName || "ยังไม่ได้ตั้ง"}
+                {it.revisionCount > 0 && ` · แก้รอบที่ ${it.revisionCount}`}
+                {it.editDate && ` · Deadline ${it.editDate}`}
+              </p>
+            </div>
+            {it.draft.url && (
+              <button onClick={() => setPreview(it)} className="flex shrink-0 items-center gap-1 rounded-lg bg-gray-900 px-2.5 py-1.5 text-xs font-medium text-white">
+                <Play size={13} /> ดูคลิป
+              </button>
+            )}
           </div>
-          {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-          <video src={preview.draft.url} controls autoPlay playsInline onClick={(e) => e.stopPropagation()} className="max-h-[75dvh] max-w-full rounded-xl bg-black" />
-          <button onClick={() => setPreview(null)} className="rounded-full bg-white px-5 py-2 text-sm font-medium text-gray-900">ปิด</button>
+          {it.brief && <p className="whitespace-pre-line rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{it.brief}</p>}
         </div>
-      )}
+      ))}
+      {preview && <ClipPreview item={preview} onClose={() => setPreview(null)} />}
     </div>
   );
 }

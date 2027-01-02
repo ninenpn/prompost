@@ -5,7 +5,9 @@ export const dynamic = "force-dynamic";
 
 // The team's review feed: every clip in QC (In Review) that has an uploaded
 // draft, newest version, with its comments; plus clips the client approved
-// that still need to go to Drive.
+// that still need to go to Drive. So the team can follow every clip, also the
+// ones waiting for the client and the ones sent back for changes (with or
+// without a draft).
 export async function GET(request: NextRequest) {
   const c = await caller(request);
   if (c instanceof NextResponse) return c;
@@ -14,12 +16,12 @@ export async function GET(request: NextRequest) {
 
   const { data: tasks, error } = await db
     .from("tasks")
-    .select("id, title, type, status, client_id, editor_id, revision_count, edit_date, final_url, clients(name, color_tag, brand_images)")
-    .or("and(type.eq.qc,status.eq.review),and(type.eq.approved,final_url.is.null)")
-    .limit(400);
+    .select("id, title, type, status, client_id, editor_id, revision_count, revision_brief, edit_date, final_url, clients(name, color_tag, brand_images)")
+    .or("and(type.eq.qc,status.eq.review),and(type.eq.approved,final_url.is.null),type.eq.pending,and(type.eq.edit,revision_count.gt.0,status.neq.done)")
+    .limit(1000);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const ids = (tasks ?? []).map((t) => t.id);
-  if (!ids.length) return NextResponse.json({ review: [], deliver: [] });
+  if (!ids.length) return NextResponse.json({ review: [], deliver: [], client: [], revise: [] });
 
   const [{ data: drafts }, { data: comments }, { data: cis }, { data: staff }] = await Promise.all([
     db.from("task_drafts").select("id, task_id, version, path, created_at, removed_at").in("task_id", ids).is("removed_at", null).order("version", { ascending: false }),
@@ -35,11 +37,11 @@ export async function GET(request: NextRequest) {
   const urls = await signedDraftUrls([...latest.values()].map((d) => d.path));
   const rows = await Promise.all(
     (tasks ?? [])
-      .filter((t) => latest.has(t.id))
+      .filter((t) => latest.has(t.id) || t.type === "pending" || t.type === "edit")
       .map(async (t) => {
-        const d = latest.get(t.id)!;
+        const d = latest.get(t.id);
         const cl = (Array.isArray(t.clients) ? t.clients[0] : t.clients) as { name: string; color_tag: string; brand_images: string[] | null } | null;
-        const ext = d.path.slice(d.path.lastIndexOf("."));
+        const ext = d ? d.path.slice(d.path.lastIndexOf(".")) : "";
         return {
           taskId: t.id,
           title: t.title,
@@ -52,12 +54,13 @@ export async function GET(request: NextRequest) {
           editorName: nameOf(t.editor_id),
           revisionCount: t.revision_count ?? 0,
           editDate: t.edit_date,
-          draft: { id: d.id, version: d.version, url: urls.get(d.path), downloadUrl: t.type === "approved" ? await signedDraftUrl(d.path, `${cl?.name ?? ""} ${t.title} v${d.version}${ext}`.replace(/[\\/:*?"<>|]/g, " ")) : undefined },
+          brief: t.type === "edit" ? (t.revision_brief ?? "") : "",
+          draft: { id: d?.id ?? "", version: d?.version ?? 0, url: d && urls.get(d.path), downloadUrl: d && t.type === "approved" ? await signedDraftUrl(d.path, `${cl?.name ?? ""} ${t.title} v${d.version}${ext}`.replace(/[\\/:*?"<>|]/g, " ")) : undefined },
           comments: (comments ?? [])
             .filter((m) => m.task_id === t.id)
             .map((m) => ({ id: m.id, draftId: m.draft_id, atSeconds: m.at_seconds == null ? null : Number(m.at_seconds), body: m.body, fromClient: m.from_client, author: m.from_client ? "ลูกค้า" : nameOf(m.author_staff_id), createdAt: m.created_at, resolved: Boolean(m.resolved_at) })),
         };
       }),
   );
-  return NextResponse.json({ review: rows.filter((r) => r.stage === "qc"), deliver: rows.filter((r) => r.stage === "approved") });
+  return NextResponse.json({ review: rows.filter((r) => r.stage === "qc"), deliver: rows.filter((r) => r.stage === "approved"), client: rows.filter((r) => r.stage === "pending"), revise: rows.filter((r) => r.stage === "edit") });
 }
