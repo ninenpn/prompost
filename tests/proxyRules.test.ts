@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { authorizeProxyRequest, type ProxyAccess } from "../src/lib/supabase/proxyRules.ts";
@@ -372,4 +373,17 @@ test("a function name can't be used as a column to fetch the whole row", () => {
   }
   // ordinary text that happens to contain such a word is fine
   assert.equal(run(owner, "GET", "rest/v1/clients", "?select=id&name=ilike.*json*").ok, true);
+});
+
+// 2027-01-03: the whole-row filter also matched the column quote_no, so quotations (and every
+// page that loads them) failed. Every column list the app asks for must get through.
+test("the whole-row filter lets every column list in the app through", () => {
+  const source = readFileSync(new URL("../src/lib/supabase/queries.ts", import.meta.url), "utf8");
+  const lists = [...source.matchAll(/const \w*COLUMNS(?:: string)? =\s*"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(lists.length > 10 && lists.some((l) => l.includes("quote_no")));
+  for (const list of lists) {
+    const q = `?select=${encodeURIComponent(list.replace(/\s/g, ""))}`;
+    assert.equal(run(owner, "GET", "rest/v1/quotations", q).ok, true, list);
+  }
+  assert.equal(run(owner, "GET", "rest/v1/quotations", "?select=id&quote_no=eq.QT-1&order=quote_no.desc").ok, true);
 });

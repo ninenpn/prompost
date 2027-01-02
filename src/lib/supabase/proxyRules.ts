@@ -149,7 +149,7 @@ const SERVER_ONLY = /\b(accounts|workspaces|workspace_join_requests|client_porta
 
 // The database accepts a function's name where a column goes: `select=row_to_json` returns the whole
 // row, hidden columns included. No column here is named like one of these.
-const WHOLE_ROW = /\b(\w*json\w*|record_\w+|hash_record\w*|array_agg|quote_\w+|concat\w*|string_agg|xml\w*|hstore|pg_\w+)\b/i;
+const WHOLE_ROW = /\b(\w*json\w*|record_\w+|hash_record\w*|array_agg|quote_(literal|nullable|ident)|concat\w*|string_agg|xml\w*|hstore|pg_\w+)\b/i;
 
 // Upsert that overwrites an existing row (Prefer: resolution=merge-duplicates) is an update in
 // disguise; outside the owner it's allowed only where it can't do more than a PATCH could.
