@@ -6,6 +6,7 @@ import { buildDigestText, lineTokenSet, pushLine } from "@/lib/lineDigest";
 import { PROMPOST_WORKSPACE_ID, workspaceDb, type WorkspaceDb } from "@/lib/supabase/workspaceDb";
 import { expiryReminders } from "@/lib/contractRenewal";
 import { CONTRACT_COLUMNS, fromContractRow } from "@/lib/supabase/queries";
+import { removeOrphanStaffDocs } from "@/lib/staffInfoServer";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // Contracts nearing their end → the owner's bell (never the team LINE groups:
@@ -79,7 +80,10 @@ export async function GET(request: Request) {
     const now = new Date();
     const admin = createAdminClient();
     // once a day (03:00 Bangkok): clear draft files left behind by deleted clips (all workspaces share the bucket)
-    if (!dry && bangkokHour(now) === 3) await removeOrphanDrafts(admin).catch((err) => console.error("orphan drafts", err));
+    if (!dry && bangkokHour(now) === 3) {
+      await removeOrphanDrafts(admin).catch((err) => console.error("orphan drafts", err));
+      await removeOrphanStaffDocs().catch((err) => console.error("orphan staff docs", err));
+    }
 
     const { data: workspaces, error: wsErr } = await admin.from("workspaces").select("id, handle, line_enabled");
     if (wsErr) return NextResponse.json({ error: `workspaces: ${wsErr.message}` }, { status: 500 });

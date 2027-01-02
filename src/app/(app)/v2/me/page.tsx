@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { DriveGrid } from "@/components/portal/DriveGrid";
 import { GoalCard } from "@/components/my/GoalCard";
 import { LineConnect } from "@/components/line/LineConnect";
+import { MyInfoCard } from "@/components/staff/MyInfoCard";
 
 const MAX = 256;
 function resizeToDataUrl(file: File): Promise<string> {
@@ -143,7 +144,7 @@ export default function V2MePage() {
         </div>
       </div>
       <div className="px-4 pt-3 sm:px-6">
-        <div className="mb-3"><LineConnect /></div>
+        <div className="mb-3 space-y-3 empty:hidden"><LineConnect /><MyInfoCard /></div>
         <p className="text-sm text-gray-600">{me?.position || " "}</p>
         <Link href="/profile" className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-gray-100 py-2 text-sm font-medium text-gray-800 hover:bg-gray-200">
           <Pencil size={14} /> แก้ไขโปรไฟล์
