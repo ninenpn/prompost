@@ -46,6 +46,12 @@ export const ALL_PERMISSIONS: Permissions = {
   recruit: true,
 };
 
+// Who may read the income/expense ledger (the data proxy applies the same rule). Everyone else
+// isn't shown "paid / outstanding": without the ledger those numbers would be wrong.
+export function seesLedger(who: { role: string; permissions: Permissions }): boolean {
+  return who.role === "owner" || who.permissions.accounting || who.permissions.documents || who.permissions.financialTotals;
+}
+
 // legacyAccounting: the old can_view_accounting flag, honored until the
 // owner saves the staff member once with the new toggles.
 export function normalizePermissions(

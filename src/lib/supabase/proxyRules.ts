@@ -16,7 +16,7 @@ export type ProxyAccess = {
   ownOnly?: boolean; // locked to /api/my/* — the generic database proxy is closed to them (except their own inbox)
   branchId?: string | null; // staff of one branch: only that branch's clients (null = every branch)
   workspaceId: string; // every row read or written is pinned to this workspace
-  permissions: { documents: boolean; accounting: boolean; othersPayroll: boolean; mc?: boolean; studio?: boolean };
+  permissions: { documents: boolean; accounting: boolean; financialTotals?: boolean; othersPayroll: boolean; mc?: boolean; studio?: boolean };
 };
 
 export type ProxyDecision =
@@ -67,8 +67,7 @@ const TABLES = new Set([
   "transactions",
 ]);
 
-// Money documents: anyone logged in may read (the clients table shows paid /
-// outstanding to everyone), but writing needs the documents or accounting
+// Money documents: anyone logged in may read (except the transactions ledger, see below), but writing needs the documents or accounting
 // permission.
 const FINANCIAL_TABLES = new Set([
   "agency_settings",
@@ -380,6 +379,11 @@ function authorizeCore(input: {
     }
   }
   if (table === "doc_counters" && write) return deny(403, "use the next_doc_no rpc");
+
+  // the ledger holds every expense, salaries included; the reports page (financialTotals) adds it up
+  if (table === "transactions" && !canWriteFinance && !access.permissions.financialTotals) {
+    return deny(403, "needs the accounting or documents permission");
+  }
 
   if (FINANCIAL_TABLES.has(table) && write && !canWriteFinance) {
     return deny(403, "needs documents/accounting permission");

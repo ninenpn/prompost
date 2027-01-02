@@ -33,6 +33,8 @@ import {
   updateInvoiceStatus,
   updateQuotationStatus,
 } from "@/lib/supabase/queries";
+import { useAuth } from "@/lib/auth/AuthContext";
+import { seesLedger } from "@/lib/permissions";
 import { createClient } from "@/lib/supabase/client";
 import type { Client, ClientPackage, Invoice, Package, PaymentStatus, Quotation, QuotationStatus, Receipt, RoundFile, Transaction } from "@/lib/types";
 
@@ -49,6 +51,7 @@ type Modal = { kind: "quote" | "invoice" | "receipt"; roundId: string } | null;
 // quotation, invoice, receipt and the files the client sent — lives under its card. Nothing
 // is created automatically: the team presses the button for the document they need.
 export function ClientRounds({ client, onChanged }: { client: Client; onChanged?: () => void }) {
+  const money = seesLedger(useAuth()); // paid / outstanding come from the ledger
   const [rounds, setRounds] = useState<ClientPackage[]>([]);
   const [packages, setPackages] = useState<Package[]>([]);
   const [quotes, setQuotes] = useState<Quotation[]>([]);
@@ -68,7 +71,7 @@ export function ClientRounds({ client, onChanged }: { client: Client; onChanged?
       listQuotations(),
       listInvoices(),
       listReceipts(),
-      listTransactions().catch(() => [] as Transaction[]),
+      money ? listTransactions().catch(() => [] as Transaction[]) : Promise.resolve([] as Transaction[]),
       listRoundFiles(client.id).catch(() => [] as RoundFile[]),
     ]);
     setRounds(cp.filter((r) => r.clientId === client.id).sort((a, b) => b.assignedAt.localeCompare(a.assignedAt)));
@@ -78,7 +81,7 @@ export function ClientRounds({ client, onChanged }: { client: Client; onChanged?
     setReceipts(rc.filter((x) => x.clientId === client.id));
     setTxs(tx.filter((x) => x.clientId === client.id));
     setFiles(fl);
-  }, [client.id]);
+  }, [client.id, money]);
 
   useEffect(() => {
     load().catch(console.error).finally(() => setLoading(false));
@@ -224,7 +227,7 @@ export function ClientRounds({ client, onChanged }: { client: Client; onChanged?
               <AddBtn onClick={() => setModal({ kind: "invoice", roundId: r.id })} disabled={busy}>ใบแจ้งหนี้</AddBtn>
               <AddBtn onClick={() => setModal({ kind: "receipt", roundId: r.id })} disabled={busy}>ใบเสร็จ</AddBtn>
               <UploadBtn disabled={busy} onPick={(f) => pickFile(r.id, f)} />
-              <span className="ml-auto text-xs text-gray-400">เรียกเก็บ ฿{currency(bal.billed)} · รับแล้ว ฿{currency(bal.paid)}{bal.outstanding > 0 ? ` · ค้าง ฿${currency(bal.outstanding)}` : ""}</span>
+              <span className="ml-auto text-xs text-gray-400">เรียกเก็บ ฿{currency(bal.billed)}{money ? ` · รับแล้ว ฿${currency(bal.paid)}${bal.outstanding > 0 ? ` · ค้าง ฿${currency(bal.outstanding)}` : ""}` : ""}</span>
             </div>
           </Card>
         );

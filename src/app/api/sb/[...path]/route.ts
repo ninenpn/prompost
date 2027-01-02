@@ -102,6 +102,7 @@ async function handle(request: NextRequest, { params }: { params: { path: string
       permissions: {
         documents: live.permissions.documents,
         accounting: live.permissions.accounting,
+        financialTotals: live.permissions.financialTotals,
         othersPayroll: live.permissions.othersPayroll,
         mc: live.permissions.mc,
         studio: live.permissions.studio,

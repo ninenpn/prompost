@@ -73,7 +73,7 @@ test("leave: staff file their own, only the owner decides", () => {
 });
 
 test("financial tables: read for all, write needs a permission", () => {
-  for (const t of ["transactions", "receipts", "quotations", "invoices", "agency_settings", "contracts", "contract_template"]) {
+  for (const t of ["receipts", "quotations", "invoices", "agency_settings", "contracts", "contract_template"]) {
     assert.equal(run(staff, "GET", `rest/v1/${t}`, "?select=*").ok, true, `${t} read`);
     assert.equal(run(staff, "POST", `rest/v1/${t}`, "", [{}]).ok, false, `${t} write`);
     assert.equal(run(finance, "POST", `rest/v1/${t}`, "", [{}]).ok, true, `${t} write w/ permission`);
@@ -349,4 +349,17 @@ test("staff can open their own payroll row but not fill in bonus or paid", () =>
   assert.equal(run(staff, "POST", "rest/v1/payroll_entries", "", [row]).ok, true);
   assert.equal(run(staff, "POST", "rest/v1/payroll_entries", "", [{ ...row, bonus: 5 }]).ok, false);
   assert.equal(run(staff, "POST", "rest/v1/payroll_entries", "", [{ ...row, paid_at: "2026-10-01" }]).ok, false);
+});
+
+test("the income/expense ledger: owner, accounting, documents or the totals report only", () => {
+  const may = (permissions: Partial<ProxyAccess["permissions"]>): ProxyAccess => ({ ...staff, permissions: { ...staff.permissions, ...permissions } });
+  const ledger = (who: ProxyAccess, method = "GET", q = "?select=*") => run(who, method, "rest/v1/transactions", q, method === "GET" || method === "HEAD" ? undefined : [{ amount: 1 }]).ok;
+  for (const who of [owner, may({ accounting: true }), may({ documents: true }), may({ financialTotals: true })]) assert.equal(ledger(who), true);
+  for (const who of [staff, may({ othersPayroll: true }), may({ mc: true, studio: true }), { ...staff, branchId: "b" }]) {
+    for (const m of ["GET", "HEAD", "POST", "PATCH", "DELETE"]) assert.equal(ledger(who, m, "?select=id&id=eq.x"), false, m);
+  }
+  // reading the report doesn't allow changing it
+  assert.equal(ledger(may({ financialTotals: true }), "POST"), false);
+  // nor through another table
+  for (const t of ["receipts", "clients"]) assert.equal(run(staff, "GET", `rest/v1/${t}`, "?select=id,transactions(amount)").ok, false, t);
 });

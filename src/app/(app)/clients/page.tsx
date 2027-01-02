@@ -34,6 +34,7 @@ import { fetchBadge } from "@/components/layout/useReviewBadge";
 import { statusByClient, statusInfo, type ClientStatus } from "@/lib/clientStatus";
 import { clientReasons, type BadgeData } from "@/lib/reviewBadge";
 import { useAuth } from "@/lib/auth/AuthContext";
+import { seesLedger } from "@/lib/permissions";
 import { ClientHistoryModal } from "@/components/clients/ClientHistoryModal";
 import { CopyLinkButton } from "@/components/ui/CopyLinkButton";
 import {
@@ -96,6 +97,7 @@ type SortKey = "priority" | "name" | "contactName" | "paymentStatus" | "paid" | 
 
 export default function ClientsPage() {
   const auth = useAuth();
+  const money = seesLedger(auth); // paid / outstanding come from the ledger
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchFilter, setBranchFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusChoice>("active");
@@ -139,7 +141,7 @@ export default function ClientsPage() {
         setStagesOk(false);
         return [] as { clientId: string; type: string }[];
       }),
-      listTransactions().catch(() => [] as Transaction[]),
+      money ? listTransactions().catch(() => [] as Transaction[]) : Promise.resolve([] as Transaction[]),
     ]);
     setTransactions(txRows);
     setAllRounds(cp);
@@ -300,6 +302,7 @@ export default function ClientsPage() {
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const shownCols = money ? colOrder : colOrder.filter((c) => c !== "paid" && c !== "outstanding");
   function saveOrder(next: string[]) {
     setColOrder(next);
     try {
@@ -330,7 +333,7 @@ export default function ClientsPage() {
   function exportClients() {
     downloadCsv(
       "ลูกค้า",
-      ["ชื่อร้าน", "สาขา", "สถานะลูกค้า", "ผู้ติดต่อ", "เบอร์โทร", "คนดูแล", "สถานะ", "แพ็คเกจ (รอบปัจจุบัน)", "ยอดรอบปัจจุบัน", "จ่ายแล้ว", "ค้างชำระ", "ความสำคัญ", "ประวัติการคุยล่าสุด"],
+      ["ชื่อร้าน", "สาขา", "สถานะลูกค้า", "ผู้ติดต่อ", "เบอร์โทร", "คนดูแล", "สถานะ", "แพ็คเกจ (รอบปัจจุบัน)", "ยอดรอบปัจจุบัน", ...(money ? ["จ่ายแล้ว", "ค้างชำระ"] : []), "ความสำคัญ", "ประวัติการคุยล่าสุด"],
       sortedClients.map((c) => {
         const round = currentRounds[c.id];
         return [
@@ -343,8 +346,7 @@ export default function ClientsPage() {
           PAYMENT_LABEL[c.paymentStatus],
           round ? (packages.find((p) => p.id === round.packageId)?.name ?? "") : "",
           balances[c.id]?.billed ?? "",
-          round ? (roundPaid[c.id] ?? 0) : "",
-          round ? roundOutstanding(c.id) : "",
+          ...(money ? [round ? (roundPaid[c.id] ?? 0) : "", round ? roundOutstanding(c.id) : ""] : []),
           c.priority || "",
           latestNotes[c.id]?.note ?? "",
         ];
@@ -470,8 +472,8 @@ export default function ClientsPage() {
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-4">
           <StatCard label={statusFilter === "all" ? "ลูกค้าทั้งหมด" : `ลูกค้า: ${statusInfo(statusFilter).label}`} value={summary.count} icon={Users} tone="orange" />
           <StatCard label="ยอดรวม (รอบปัจจุบัน)" value={`฿${currency(summary.totalBilled)}`} icon={Wallet} tone="gray" />
-          <StatCard label="จ่ายแล้ว" value={`฿${currency(summary.totalPaid)}`} icon={CheckCircle2} tone="emerald" />
-          <StatCard label="รอจ่าย" value={`฿${currency(summary.totalOutstanding)}`} icon={AlertCircle} tone="amber" />
+          {money && <StatCard label="จ่ายแล้ว" value={`฿${currency(summary.totalPaid)}`} icon={CheckCircle2} tone="emerald" />}
+          {money && <StatCard label="รอจ่าย" value={`฿${currency(summary.totalOutstanding)}`} icon={AlertCircle} tone="amber" />}
         </div>
 
         {stagesOk && <ClientStatusFilter value={statusFilter} counts={statusCounts} total={matching.filter((c) => !c.category).length} onChange={setStatusFilter} />}
@@ -527,7 +529,7 @@ export default function ClientsPage() {
           <table className="w-full min-w-[1450px] text-left text-sm">
             <thead>
               <tr className="border-b border-gray-100 text-xs uppercase tracking-wide text-gray-400">
-                {colOrder.map((id) => {
+                {shownCols.map((id) => {
                   const h = HEADS[id];
                   return (
                     <th
@@ -772,7 +774,7 @@ export default function ClientsPage() {
                 };
                 return (
                   <tr key={client.id} className="align-top hover:bg-gray-50/60">
-                    {colOrder.map((id) => (
+                    {shownCols.map((id) => (
                       <Fragment key={id}>{cellNodes[id]}</Fragment>
                     ))}
                   </tr>
