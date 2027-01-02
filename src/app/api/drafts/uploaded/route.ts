@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isUuid } from "@/lib/aiApi";
-import { caller, taskForCaller } from "@/lib/draftsServer";
-import { workspaceDb } from "@/lib/supabase/workspaceDb";
+import { caller, callerDb, taskForCaller } from "@/lib/draftsServer";
 import { notifyEvent } from "@/lib/notifyLine";
 import { settle } from "@/lib/workflow";
 
@@ -18,7 +17,7 @@ export async function POST(request: NextRequest) {
   if (!task) return NextResponse.json({ error: "ไม่พบงานนี้" }, { status: 404 });
   if (!path.startsWith(`${task.client_id}/${task.id}/`) || path.includes("..")) return NextResponse.json({ error: "invalid path" }, { status: 400 });
 
-  const db = workspaceDb(c.workspaceId);
+  const db = callerDb(c);
   // the file must really be there
   const folder = path.slice(0, path.lastIndexOf("/"));
   const { data: files } = await db.storage.from("drafts").list(folder, { search: path.slice(path.lastIndexOf("/") + 1) });

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { X } from "lucide-react";
-import type { Client, EntityType, Package, PaymentStatus } from "@/lib/types";
+import type { Branch, Client, EntityType, Package, PaymentStatus } from "@/lib/types";
 import { slugify } from "@/lib/slug";
 import { cn } from "@/lib/utils";
 
@@ -30,11 +30,13 @@ export type ClientFormValues = Omit<Client, "id" | "portalToken" | "portalEnable
 export function ClientModal({
   initial,
   packages = [],
+  branches = [],
   onClose,
   onSave,
 }: {
   initial?: Client;
   packages?: Package[];
+  branches?: Branch[]; // when given, a new client can be put in one
   onClose: () => void;
   onSave: (values: ClientFormValues, packageId?: string) => void;
 }) {
@@ -51,6 +53,7 @@ export function ClientModal({
   const [address, setAddress] = useState(initial?.address ?? "");
   const [taxId, setTaxId] = useState(initial?.taxId ?? "");
   const [packageId, setPackageId] = useState("");
+  const [branchId, setBranchId] = useState("");
 
   const canSave = name.trim().length > 0;
   const taxIdLabel = entityType === "company" ? "เลขทะเบียนนิติบุคคล" : "เลขประจำตัวผู้เสียภาษี";
@@ -71,6 +74,7 @@ export function ClientModal({
       priority: initial?.priority ?? 0,
       brandBrief: initial?.brandBrief,
       brandImages: initial?.brandImages ?? [],
+      ...(!initial && branchId ? { branchId } : {}),
     }, packageId || undefined);
   }
 
@@ -113,6 +117,23 @@ export function ClientModal({
                   <option key={p.id} value={p.id}>
                     {p.name}
                     {p.clipCount > 0 ? ` (${p.clipCount} คลิป)` : ""}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+
+          {!initial && branches.length > 0 && (
+            <Field label="สาขา" wide>
+              <select
+                value={branchId}
+                onChange={(e) => setBranchId(e.target.value)}
+                className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-300"
+              >
+                <option value="">ยังไม่ระบุสาขา (พนักงานสาขาจะยังไม่เห็นลูกค้านี้)</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
                   </option>
                 ))}
               </select>

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, fetchLiveAccess, verifySession } from "@/lib/auth/session";
 import { authorizeProxyRequest } from "@/lib/supabase/proxyRules";
+import { workspaceDb } from "@/lib/supabase/workspaceDb";
 
 // Authenticated pass-through to Supabase REST + Storage. The browser client
 // sends every call here (see src/lib/supabase/client.ts); we check the login
@@ -39,6 +40,21 @@ async function liveAccess(staffId: string): Promise<Access | null> {
   if (value) accessCache.set(staffId, { at: Date.now(), value });
   else accessCache.delete(staffId);
   return value;
+}
+
+async function inBranch(live: Access, clientIds: string[], parentIds: string[]): Promise<boolean> {
+  const db = workspaceDb(live.workspaceId, live.branchId);
+  const wanted = [...new Set([...clientIds, ...parentIds])];
+  const { data, error } = await db.from("clients").select("id").in("id", wanted);
+  if (error) return false;
+  const mine = new Set((data ?? []).map((r) => r.id as string));
+  if (clientIds.some((id) => !mine.has(id))) return false;
+  const missing = parentIds.filter((id) => !mine.has(id));
+  if (!missing.length) return true;
+  // the main client of one of our clients may sit in another branch: saving it unchanged is fine
+  const { data: linked } = await db.from("clients").select("parent_id").in("parent_id", missing);
+  const known = new Set((linked ?? []).map((r) => r.parent_id as string));
+  return missing.every((id) => known.has(id));
 }
 
 async function handle(request: NextRequest, { params }: { params: { path: string[] } }) {
@@ -82,6 +98,7 @@ async function handle(request: NextRequest, { params }: { params: { path: string
       hideInternal: live.hideInternal,
       ownOnly: live.ownOnly,
       workspaceId: live.workspaceId,
+      branchId: live.branchId,
       permissions: {
         documents: live.permissions.documents,
         accounting: live.permissions.accounting,
@@ -92,6 +109,11 @@ async function handle(request: NextRequest, { params }: { params: { path: string
     },
   });
   if (!decision.ok) return NextResponse.json({ message: decision.reason }, { status: decision.status });
+
+  // a branch's staff may only attach rows to clients of their own branch
+  if (live.branchId && (decision.clientIds?.length || decision.parentIds?.length)) {
+    if (!(await inBranch(live, decision.clientIds ?? [], decision.parentIds ?? []))) return NextResponse.json({ message: "client is not in your branch" }, { status: 403 });
+  }
 
   const headers: Record<string, string> = { apikey: key, Authorization: `Bearer ${key}` };
   for (const name of FORWARD_REQUEST_HEADERS) {

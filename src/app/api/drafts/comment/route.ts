@@ -33,6 +33,7 @@ export async function PATCH(request: NextRequest) {
   if (c.ownOnly) return NextResponse.json({ error: "not available for this account" }, { status: 403 });
   const { taskId } = await request.json().catch(() => ({}));
   if (!isUuid(taskId)) return NextResponse.json({ error: "invalid request" }, { status: 400 });
+  if (!(await taskForCaller(c, taskId))) return NextResponse.json({ error: "not found" }, { status: 404 });
   const { error } = await workspaceDb(c.workspaceId)
     .from("draft_comments")
     .update({ resolved_at: new Date().toISOString() })

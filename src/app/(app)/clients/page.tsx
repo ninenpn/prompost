@@ -12,6 +12,7 @@ import {
   FileText,
   History,
   Info,
+  ListChecks,
   MessageSquarePlus,
   Package as PackageIcon,
   Plus,
@@ -27,12 +28,19 @@ import { ClientModal, type ClientFormValues } from "@/components/clients/ClientM
 import { effectivePayments, roundBalance, type Round } from "@/lib/billing";
 import { stripNoteMarkup } from "@/lib/noteMarkup";
 import { summarizeStages } from "@/lib/workflow";
+import { BranchSelect, ClientStatusFilter, inBranch, type StatusChoice } from "@/components/clients/ClientStatusFilter";
+import { ClientGroupSheet } from "@/components/clients/ClientGroupSheet";
+import { fetchBadge } from "@/components/layout/useReviewBadge";
+import { statusByClient, statusInfo, type ClientStatus } from "@/lib/clientStatus";
+import { clientReasons, type BadgeData } from "@/lib/reviewBadge";
+import { useAuth } from "@/lib/auth/AuthContext";
 import { ClientHistoryModal } from "@/components/clients/ClientHistoryModal";
 import { CopyLinkButton } from "@/components/ui/CopyLinkButton";
 import {
   assignPackageToClient,
   createClientRow,
   deleteClientRow,
+  listBranches,
   listClientPackages,
   listClients,
   listCurrentClientRounds,
@@ -53,7 +61,7 @@ import {
 } from "@/lib/supabase/queries";
 import { clientLinkPath } from "@/lib/slug";
 import { downloadCsv } from "@/lib/exportCsv";
-import type { Client, ClientNote, ClientPackage, Invoice, Package, PaymentStatus, Quotation, Receipt, Staff, Transaction } from "@/lib/types";
+import type { Branch, Client, ClientNote, ClientPackage, Invoice, Package, PaymentStatus, Quotation, Receipt, Staff, Transaction } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const PAYMENT_LABEL: Record<PaymentStatus, string> = {
@@ -87,6 +95,13 @@ const currency = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigit
 type SortKey = "priority" | "name" | "contactName" | "paymentStatus" | "paid" | "outstanding";
 
 export default function ClientsPage() {
+  const auth = useAuth();
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [branchFilter, setBranchFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusChoice>("active");
+  const [stagesOk, setStagesOk] = useState(true); // false = clip stages didn't load: don't sort by status
+  const [badge, setBadge] = useState<BadgeData | null>(null);
+  const [sorting, setSorting] = useState(false);
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -120,7 +135,10 @@ export default function ClientsPage() {
         return {};
       }),
       listStaff().catch(() => [] as Staff[]),
-      listTaskStageRows().catch(() => [] as { clientId: string; type: string }[]),
+      listTaskStageRows().catch(() => {
+        setStagesOk(false);
+        return [] as { clientId: string; type: string }[];
+      }),
       listTransactions().catch(() => [] as Transaction[]),
     ]);
     setTransactions(txRows);
@@ -145,6 +163,8 @@ export default function ClientsPage() {
         window.alert("โหลดข้อมูลลูกค้าไม่สำเร็จ ลองรีเฟรชหน้าอีกครั้ง");
       })
       .finally(() => setLoading(false));
+    listBranches().then(setBranches).catch(() => {});
+    fetchBadge().then(setBadge).catch(() => {});
   }, []);
 
   // billed / paid / left for each client's CURRENT round, from one shared calculation:
@@ -174,17 +194,38 @@ export default function ClientsPage() {
     return byClient;
   }, [quotations, invoices, receipts]);
 
+  const statuses = useMemo(() => {
+    const needs = badge ? clientReasons(badge) : null;
+    return statusByClient(clients, taskStages, allRounds, packages, (id) => {
+      const r = needs?.get(id);
+      return !!r && r.review + r.deliver + r.revise > 0;
+    });
+  }, [clients, taskStages, allRounds, packages, badge]);
+  // everything except the status filter, so each status can show how many it holds
+  const matching = useMemo(
+    () => clients.filter((c) => inBranch(c, branchFilter) && (!managerFilter || (managerFilter === "none" ? !c.managerId : c.managerId === managerFilter))),
+    [clients, branchFilter, managerFilter],
+  );
+  const statusCounts = useMemo(() => {
+    const n: Record<ClientStatus, number> = { active: 0, done: 0, finished: 0, ended: 0 };
+    for (const c of matching) if (!c.category) n[statuses[c.id].status] += 1; // our own channels aren't customers
+    return n;
+  }, [matching, statuses]);
+  const filtered = useMemo(
+    () => (statusFilter === "all" || !stagesOk ? matching : matching.filter((c) => statuses[c.id].status === statusFilter)),
+    [matching, statuses, statusFilter, stagesOk],
+  );
+
+  // the four boxes add up the rows shown in the table
   const summary = useMemo(() => {
+    const clients = filtered;
     const totalBilled = clients.reduce((sum, c) => sum + (balances[c.id]?.billed ?? 0), 0);
     const totalPaid = clients.reduce((sum, c) => sum + (roundPaid[c.id] ?? 0), 0);
-    return { count: clients.length, totalBilled, totalPaid, totalOutstanding: Math.max(totalBilled - totalPaid, 0) };
-  }, [clients, balances, roundPaid]);
+    return { count: clients.filter((c) => !c.category).length, totalBilled, totalPaid, totalOutstanding: Math.max(totalBilled - totalPaid, 0) };
+  }, [filtered, balances, roundPaid]);
 
   const sortedClients = useMemo(() => {
-    const base = managerFilter
-      ? clients.filter((c) => (managerFilter === "none" ? !c.managerId : c.managerId === managerFilter))
-      : clients;
-    const sorted = [...base].sort((a, b) => {
+    const sorted = [...filtered].sort((a, b) => {
       switch (sortBy) {
         case "name":
           return a.name.localeCompare(b.name, "th");
@@ -202,7 +243,7 @@ export default function ClientsPage() {
     });
     return sortDir === "desc" ? sorted.reverse() : sorted;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clients, sortBy, sortDir, roundPaid, currentRounds, managerFilter]);
+  }, [filtered, sortBy, sortDir, roundPaid, currentRounds]);
 
   function handleSort(key: SortKey) {
     if (key === sortBy) {
@@ -289,11 +330,13 @@ export default function ClientsPage() {
   function exportClients() {
     downloadCsv(
       "ลูกค้า",
-      ["ชื่อร้าน", "ผู้ติดต่อ", "เบอร์โทร", "คนดูแล", "สถานะ", "แพ็คเกจ (รอบปัจจุบัน)", "ยอดรอบปัจจุบัน", "จ่ายแล้ว", "ค้างชำระ", "ความสำคัญ", "ประวัติการคุยล่าสุด"],
+      ["ชื่อร้าน", "สาขา", "สถานะลูกค้า", "ผู้ติดต่อ", "เบอร์โทร", "คนดูแล", "สถานะ", "แพ็คเกจ (รอบปัจจุบัน)", "ยอดรอบปัจจุบัน", "จ่ายแล้ว", "ค้างชำระ", "ความสำคัญ", "ประวัติการคุยล่าสุด"],
       sortedClients.map((c) => {
         const round = currentRounds[c.id];
         return [
           c.name,
+          branches.find((b) => b.id === c.branchId)?.name ?? "",
+          stagesOk ? statusInfo(statuses[c.id].status).label : "",
           c.contactName ?? "",
           c.phone ?? "",
           staff.find((s) => s.id === c.managerId)?.name ?? "",
@@ -425,13 +468,16 @@ export default function ClientsPage() {
       <Topbar title="ลูกค้า" subtitle="ข้อมูลลูกค้าและสถานะการชำระเงิน" />
       <div className="flex-1 space-y-4 p-4 sm:p-6">
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-4">
-          <StatCard label="ลูกค้าทั้งหมด" value={summary.count} icon={Users} tone="orange" />
+          <StatCard label={statusFilter === "all" ? "ลูกค้าทั้งหมด" : `ลูกค้า: ${statusInfo(statusFilter).label}`} value={summary.count} icon={Users} tone="orange" />
           <StatCard label="ยอดรวม (รอบปัจจุบัน)" value={`฿${currency(summary.totalBilled)}`} icon={Wallet} tone="gray" />
           <StatCard label="จ่ายแล้ว" value={`฿${currency(summary.totalPaid)}`} icon={CheckCircle2} tone="emerald" />
           <StatCard label="รอจ่าย" value={`฿${currency(summary.totalOutstanding)}`} icon={AlertCircle} tone="amber" />
         </div>
 
+        {stagesOk && <ClientStatusFilter value={statusFilter} counts={statusCounts} total={matching.filter((c) => !c.category).length} onChange={setStatusFilter} />}
+
         <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm text-gray-600">
             คนดูแล
             <select
@@ -448,7 +494,18 @@ export default function ClientsPage() {
               ))}
             </select>
           </label>
-          <div className="flex items-center gap-2">
+          {!auth.branchId && branches.length > 0 && <BranchSelect value={branchFilter} branches={branches} onChange={setBranchFilter} />}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+          {stagesOk && (
+            <button
+              onClick={() => setSorting(true)}
+              className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            >
+              <ListChecks size={16} />
+              จัดกลุ่มลูกค้า
+            </button>
+          )}
           <button
             onClick={exportClients}
             className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
@@ -538,6 +595,7 @@ export default function ClientsPage() {
                       <Link href={`/clients/${client.id}`} className="hover:text-brand-600 hover:underline">
                         {client.name}
                       </Link>
+                      {branches.length > 0 && <span className="block text-xs font-normal text-gray-400">{branches.find((b) => b.id === client.branchId)?.name ?? "ยังไม่ระบุสาขา"}</span>}
                     </td>
                   ),
                   contact: (
@@ -723,7 +781,7 @@ export default function ClientsPage() {
               {sortedClients.length === 0 && (
                 <tr>
                   <td colSpan={colOrder.length} className="px-4 py-10 text-center text-sm text-gray-400">
-                    ยังไม่มีลูกค้า — กด &quot;เพิ่มลูกค้าใหม่&quot; ด้านบน
+                    {clients.length ? "ไม่มีลูกค้าตามตัวกรองนี้" : "ยังไม่มีลูกค้า — กด \"เพิ่มลูกค้าใหม่\" ด้านบน"}
                   </td>
                 </tr>
               )}
@@ -732,7 +790,17 @@ export default function ClientsPage() {
         </div>
       </div>
 
-      {creating && <ClientModal packages={packages} onClose={() => setCreating(false)} onSave={handleSave} />}
+      {sorting && (
+        <ClientGroupSheet
+          clients={clients.filter((c) => !c.category)}
+          statuses={statuses}
+          branches={branches}
+          canMoveBranch={!auth.branchId}
+          onChanged={(id, patch) => setClients((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)))}
+          onClose={() => setSorting(false)}
+        />
+      )}
+      {creating && <ClientModal packages={packages} branches={auth.branchId ? [] : branches} onClose={() => setCreating(false)} onSave={handleSave} />}
       {historyFor && (
         <ClientHistoryModal
           client={historyFor}

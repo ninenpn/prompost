@@ -14,6 +14,6 @@ export async function GET(request: NextRequest) {
   const live = await fetchLiveAccess(c.staffId);
   const money = c.role === "owner" || Boolean(live?.permissions.accounting || live?.permissions.documents || live?.permissions.financialTotals);
   const topics = money ? ["payments", "tasks", "leave"] : ["tasks", "leave"];
-  const text = await buildDigestText(c.workspaceId, new Date(), { topics });
+  const text = await buildDigestText(c.workspaceId, new Date(), { topics, branchId: c.branchId });
   return NextResponse.json({ text: text ?? "✅ วันนี้ไม่มีเรื่องที่ต้องแจ้ง" });
 }

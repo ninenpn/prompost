@@ -51,4 +51,8 @@ export const SCHEMA_EXPECTATIONS: { table: string; columns: string; migration: s
   { table: "clients", columns: "category, parent_id", migration: "0064" },
   { table: "client_packages", columns: "payment_status", migration: "0062" },
   { table: "round_files", columns: "id, client_id, client_package_id, name, path", migration: "0061" },
+  { table: "branches", columns: "id, name, sort_order", migration: "0073" },
+  { table: "clients", columns: "branch_id, lifecycle", migration: "0073" },
+  { table: "staff", columns: "branch_id", migration: "0073" },
+  { table: "tasks", columns: "branch_id", migration: "0073" },
 ];

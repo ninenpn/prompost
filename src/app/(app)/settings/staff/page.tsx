@@ -25,6 +25,11 @@ import {
   createStaffRow,
   createPosition,
   createTeam,
+  createBranch,
+  deleteBranch,
+  listBranches,
+  renameBranch,
+  listClients,
   deletePosition,
   deleteTeam,
   listPositions,
@@ -44,7 +49,7 @@ import {
   updatePayrollEntry,
   updateStaffRow,
 } from "@/lib/supabase/queries";
-import type { LeaveRequest, LeaveStatus, PayrollEntry, Position, Staff, Team } from "@/lib/types";
+import type { Branch, LeaveRequest, LeaveStatus, PayrollEntry, Position, Staff, Team } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const LEAVE_TYPE_LABEL: Record<LeaveRequest["leaveType"], string> = {
@@ -79,6 +84,9 @@ export default function StaffSettingsPage() {
   const [payroll, setPayroll] = useState<PayrollEntry[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [positions, setPositions] = useState<Position[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [clientBranches, setClientBranches] = useState<(string | undefined)[]>([]); // branch of every client, to count them
+  const [branchFilter, setBranchFilter] = useState(""); // "" = everyone, "none" = head office
   const [loading, setLoading] = useState(true);
 
   const [staffModalMode, setStaffModalMode] = useState<"closed" | "create" | { edit: Staff }>(
@@ -112,6 +120,8 @@ export default function StaffSettingsPage() {
       return;
     }
     loadUsernames();
+    listBranches().then(setBranches).catch(console.error);
+    listClients().then((c) => setClientBranches(c.map((x) => x.branchId))).catch(console.error);
     async function load() {
       const [staffRows, inactiveRows, leaveRows, teamRows, positionRows] = await Promise.all([
         listStaff(),
@@ -174,6 +184,48 @@ export default function StaffSettingsPage() {
     const created = await createTeam(name, teams.reduce((m, t) => Math.max(m, t.sortOrder), 0) + 1);
     setTeams((prev) => [...prev, created]);
     return created;
+  }
+
+  async function handleCreateBranch() {
+    const name = window.prompt("ชื่อสาขาใหม่ เช่น กรุงเทพ, ขอนแก่น")?.trim();
+    if (!name) return;
+    try {
+      const created = await createBranch(name, branches.reduce((m, b) => Math.max(m, b.sortOrder), 0) + 1);
+      setBranches((prev) => [...prev, created]);
+    } catch (err) {
+      console.error(err);
+      window.alert("เพิ่มสาขาไม่สำเร็จ อาจมีชื่อนี้อยู่แล้ว");
+    }
+  }
+
+  async function handleRenameBranch(b: Branch) {
+    const name = window.prompt("เปลี่ยนชื่อสาขา", b.name)?.trim();
+    if (!name || name === b.name) return;
+    try {
+      await renameBranch(b.id, name);
+      setBranches((prev) => prev.map((x) => (x.id === b.id ? { ...x, name } : x)));
+    } catch (err) {
+      console.error(err);
+      window.alert("เปลี่ยนชื่อไม่สำเร็จ อาจมีชื่อนี้อยู่แล้ว");
+    }
+  }
+
+  async function handleDeleteBranch(b: Branch) {
+    const people = [...staff, ...inactiveStaff].filter((s) => s.branchId === b.id).length;
+    const clientCount = clientBranches.filter((x) => x === b.id).length;
+    if (people || clientCount) {
+      window.alert(`ยังลบ "${b.name}" ไม่ได้ เพราะมีพนักงาน ${people} คน (รวมที่ปิดใช้งาน) และลูกค้า ${clientCount} รายอยู่ในสาขานี้ ย้ายออกก่อน`);
+      return;
+    }
+    if (!window.confirm(`ลบสาขา "${b.name}"?`)) return;
+    try {
+      await deleteBranch(b.id);
+      setBranches((prev) => prev.filter((x) => x.id !== b.id));
+      if (branchFilter === b.id) setBranchFilter("");
+    } catch (err) {
+      console.error(err);
+      window.alert("ลบไม่สำเร็จ อาจยังมีพนักงานหรือลูกค้าอยู่ในสาขานี้");
+    }
   }
 
   async function handleRenameTeam(t: Team) {
@@ -282,6 +334,13 @@ export default function StaffSettingsPage() {
     togglePayrollPaid(id, nowPaid).catch(console.error);
   }
 
+  // the branch filter applies to the staff list, leave and payroll together
+  const inFilter = (s?: Staff) => !branchFilter || (!!s && (branchFilter === "none" ? !s.branchId : s.branchId === branchFilter));
+  const staffIn = (id: string) => inFilter(staff.find((s) => s.id === id));
+  const shownStaff = staff.filter(inFilter);
+  const shownLeave = leaveRequests.filter((l) => staffIn(l.staffId));
+  const shownPayroll = payroll.filter((p) => staffIn(p.staffId));
+
   if (auth.role !== "owner") return null;
 
   if (loading) {
@@ -303,6 +362,37 @@ export default function StaffSettingsPage() {
           <h2 className="mb-3 text-sm font-semibold text-gray-700">Workspace</h2>
           {/* approving someone adds a staff row — reload so they show up below */}
           <WorkspaceCard onApproved={() => window.location.reload()} />
+        </section>
+        <section>
+          <h2 className="mb-1 text-sm font-semibold text-gray-700">สาขา</h2>
+          <p className="mb-3 text-xs text-gray-400">
+            พนักงานที่อยู่ในสาขาจะเห็นเฉพาะลูกค้าและงานของสาขานั้น ส่วนพนักงานที่ไม่ได้ระบุสาขาเป็นส่วนกลาง เห็นทุกสาขา
+          </p>
+          <Card className="flex flex-wrap items-center gap-2">
+            {branches.map((b) => (
+              <span key={b.id} className="flex items-center gap-1 rounded-full bg-gray-100 py-1 pl-3 pr-1.5 text-sm text-gray-700">
+                {b.name}
+                <span className="text-xs text-gray-400">
+                  (พนักงาน {staff.filter((s) => s.branchId === b.id).length} · ลูกค้า {clientBranches.filter((x) => x === b.id).length})
+                </span>
+                <button onClick={() => handleRenameBranch(b)} className="rounded-full p-1 text-gray-400 hover:bg-white hover:text-gray-600" aria-label={`เปลี่ยนชื่อสาขา ${b.name}`}>
+                  <Pencil size={12} />
+                </button>
+                <button onClick={() => handleDeleteBranch(b)} className="rounded-full p-1 text-gray-400 hover:bg-white hover:text-rose-500" aria-label={`ลบสาขา ${b.name}`}>
+                  <Trash2 size={12} />
+                </button>
+              </span>
+            ))}
+            <button onClick={handleCreateBranch} className="flex items-center gap-1 rounded-full border border-dashed border-gray-300 px-3 py-1 text-sm text-gray-500 hover:bg-gray-50">
+              <Plus size={14} />
+              เพิ่มสาขา
+            </button>
+          </Card>
+          {branches.length > 0 && clientBranches.some((x) => !x) && (
+            <p className="mt-2 text-xs text-amber-700">
+              มีลูกค้า {clientBranches.filter((x) => !x).length} รายที่ยังไม่ระบุสาขา พนักงานสาขาจะไม่เห็น — ตั้งได้ที่หน้าลูกค้า ปุ่ม “จัดกลุ่มลูกค้า”
+            </p>
+          )}
         </section>
         <section>
           <h2 className="mb-3 text-sm font-semibold text-gray-700">ทีม</h2>
@@ -378,8 +468,23 @@ export default function StaffSettingsPage() {
               เพิ่มพนักงาน
             </button>
           </div>
+          {branches.length > 0 && (
+            <div className="mb-3 flex flex-wrap items-center gap-1.5">
+              {[["", "ทุกคน", staff.length] as const, ...branches.map((b) => [b.id, b.name, staff.filter((s) => s.branchId === b.id).length] as const), ["none", "ส่วนกลาง", staff.filter((s) => !s.branchId).length] as const].map(([k, label, n]) => (
+                <button
+                  key={k}
+                  onClick={() => setBranchFilter(k)}
+                  aria-pressed={branchFilter === k}
+                  className={cn("rounded-full border px-3 py-1 text-xs font-medium", branchFilter === k ? "border-gray-900 bg-gray-900 text-white" : "border-gray-200 bg-white text-gray-600")}
+                >
+                  {label} {n}
+                </button>
+              ))}
+              <span className="text-xs text-gray-400">ใช้กับรายชื่อ วันลา และเงินเดือนด้านล่าง</span>
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {staff.map((s) => (
+            {shownStaff.map((s) => (
               <Card key={s.id} className="flex items-center gap-3">
                 <StaffAvatar staff={s} />
                 <div className="min-w-0 flex-1">
@@ -387,6 +492,7 @@ export default function StaffSettingsPage() {
                   <p className="truncate text-xs text-gray-500">
                     {s.position}
                     {s.role === "owner" && !s.position.includes("เจ้าของ") && " · เจ้าของ"}
+                    {branches.length > 0 && s.role !== "owner" && ` · ${branches.find((b) => b.id === s.branchId)?.name ?? "ส่วนกลาง"}`}
                     {s.teamId && ` · ${teams.find((t) => t.id === s.teamId)?.name ?? ""}`}
                   </p>
                   <p className="truncate text-[11px] text-gray-400">
@@ -429,7 +535,7 @@ export default function StaffSettingsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {leaveRequests.map((leave) => (
+                {shownLeave.map((leave) => (
                   <tr key={leave.id} className="hover:bg-gray-50/60">
                     <td className="px-5 py-3 font-medium text-gray-900">{staffName(leave.staffId)}</td>
                     <td className="px-5 py-3 text-gray-600">
@@ -470,7 +576,7 @@ export default function StaffSettingsPage() {
                     </td>
                   </tr>
                 ))}
-                {leaveRequests.length === 0 && (
+                {shownLeave.length === 0 && (
                   <tr>
                     <td colSpan={5} className="px-5 py-6 text-center text-sm text-gray-400">
                       ยังไม่มีรายการลา
@@ -499,7 +605,7 @@ export default function StaffSettingsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {payroll.map((p) => {
+                {shownPayroll.map((p) => {
                   const net = p.baseSalary + p.bonus - p.deductions;
                   return (
                     <tr key={p.id} className="hover:bg-gray-50/60">
@@ -583,6 +689,7 @@ export default function StaffSettingsPage() {
           initial={staffModalMode === "create" ? undefined : staffModalMode.edit}
           initialUsername={staffModalMode === "create" ? undefined : usernames[staffModalMode.edit.id]}
           teams={teams}
+          branches={branches}
           positions={positions}
           onCreateTeam={handleCreateTeam}
           onClose={() => setStaffModalMode("closed")}

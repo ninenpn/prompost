@@ -14,6 +14,8 @@ export async function GET(request: NextRequest) {
   if (c.ownOnly) return NextResponse.json({ error: "not available" }, { status: 403 });
   const clientId = request.nextUrl.searchParams.get("clientId");
   if (!isUuid(clientId)) return NextResponse.json({ error: "invalid request" }, { status: 400 });
+  const { data: client } = await workspaceDb(c.workspaceId, c.branchId).from("clients").select("id").eq("id", clientId).maybeSingle();
+  if (!client) return NextResponse.json({ error: "not found" }, { status: 404 });
   const owner = await pinOwnerId(clientId);
   const { data } = await workspaceDb(c.workspaceId).from("client_portal_pins").select("set_at, locked_until").eq("client_id", owner).maybeSingle();
   return NextResponse.json({ set: Boolean(data), setAt: data?.set_at ?? null, locked: Boolean(data?.locked_until && Date.parse(data.locked_until) > Date.now()) });

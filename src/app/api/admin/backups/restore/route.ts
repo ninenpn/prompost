@@ -29,6 +29,12 @@ export async function POST(request: NextRequest) {
   // backups from before workspaces existed have no workspace_id: those rows were PromPost's
   const ws = (groups[0].rows[0].workspace_id as string | undefined) ?? PROMPOST_WORKSPACE_ID;
   const db = workspaceDb(ws);
+  // the client's branch may have been deleted since the backup: bring the client back without one
+  const branch = groups[0].rows[0].branch_id as string | undefined;
+  if (branch) {
+    const { data } = await db.from("branches").select("id").eq("id", branch).maybeSingle();
+    if (!data) groups[0].rows[0].branch_id = null;
+  }
   const restored: Record<string, number> = {};
   for (const g of groups) {
     const key = g.table === "client_ci" ? "client_id" : g.table === "client_context" ? "client_id,key" : "id";

@@ -6,6 +6,7 @@ import { slugify } from "@/lib/slug";
 import { calcQuotationTotals } from "@/lib/accounting";
 import { DEFAULT_CONTRACT_TEMPLATE, DEFAULT_TEMPLATES, fillVariables, ourPartyName } from "@/lib/contractTemplate";
 import type {
+  Branch,
   McPack,
   McProfile,
   Position,
@@ -68,10 +69,12 @@ type ClientRow = {
   manager_id: string | null;
   category: string | null;
   parent_id: string | null;
+  branch_id: string | null;
+  lifecycle: NonNullable<Client["lifecycle"]> | null;
 };
 
 const CLIENT_COLUMNS =
-  "id, name, contact_name, phone, color_tag, payment_status, portal_token, name_en, billing_name, slug, portal_enabled, address, tax_id, entity_type, priority, brand_brief, brand_images, manager_id, category, parent_id";
+  "id, name, contact_name, phone, color_tag, payment_status, portal_token, name_en, billing_name, slug, portal_enabled, address, tax_id, entity_type, priority, brand_brief, brand_images, manager_id, category, parent_id, branch_id, lifecycle";
 
 const fromClientRow = (r: ClientRow): Client => ({
   id: r.id,
@@ -94,6 +97,8 @@ const fromClientRow = (r: ClientRow): Client => ({
   managerId: r.manager_id ?? undefined,
   category: r.category ?? "",
   parentId: r.parent_id ?? undefined,
+  branchId: r.branch_id ?? undefined,
+  lifecycle: r.lifecycle ?? "",
 });
 
 export async function listClients(): Promise<Client[]> {
@@ -132,16 +137,18 @@ const clientPayload = (values: ClientInput) => ({
   // only when the form sent them (the quick edit modal doesn't) — never reset by accident
   ...(values.category !== undefined ? { category: values.category } : {}),
   ...("parentId" in values ? { parent_id: values.parentId ?? null } : {}),
+  ...("branchId" in values ? { branch_id: values.branchId ?? null } : {}),
+  ...(values.lifecycle !== undefined ? { lifecycle: values.lifecycle } : {}),
   brand_brief: values.brandBrief || null,
   brand_images: values.brandImages,
   manager_id: values.managerId || null,
 });
 
 // slug comes from the English name; on a collision, add a numeric suffix.
-async function pickSlug(nameEn: string | undefined, ownId?: string): Promise<string | null> {
+async function pickSlug(nameEn: string | undefined, ownId?: string, startAt = 1): Promise<string | null> {
   const base = slugify(nameEn ?? "");
   if (!base) return null;
-  for (let n = 1; n < 50; n++) {
+  for (let n = startAt; n < 50; n++) {
     const candidate = n === 1 ? base : `${base}-${n}`;
     const { data } = await supabase().from("clients").select("id").eq("slug", candidate).maybeSingle();
     if (!data || data.id === ownId) return candidate;
@@ -149,24 +156,34 @@ async function pickSlug(nameEn: string | undefined, ownId?: string): Promise<str
   return `${base}-${Date.now().toString(36)}`;
 }
 
+// the link name may belong to a client this person can't see (another branch): try the next number
+const slugTaken = (e: { code?: string; message?: string }) => e.code === "23505" && /slug/i.test(e.message ?? "");
+
 export async function createClientRow(values: ClientInput): Promise<Client> {
-  const slug = await pickSlug(values.nameEn);
-  const { data, error } = await supabase()
-    .from("clients")
-    .insert({ ...clientPayload(values), slug })
-    .select(CLIENT_COLUMNS)
-    .single();
-  if (error) throw error;
-  return fromClientRow(data as ClientRow);
+  for (let tries = 1; ; tries++) {
+    const slug = await pickSlug(values.nameEn, undefined, tries);
+    const { data, error } = await supabase()
+      .from("clients")
+      .insert({ ...clientPayload(values), slug })
+      .select(CLIENT_COLUMNS)
+      .single();
+    if (error && slugTaken(error) && tries < 20) continue;
+    if (error) throw error;
+    return fromClientRow(data as ClientRow);
+  }
 }
 
 export async function updateClientRow(id: string, values: ClientInput): Promise<void> {
-  const slug = await pickSlug(values.nameEn, id);
-  const { error } = await supabase()
-    .from("clients")
-    .update({ ...clientPayload(values), slug })
-    .eq("id", id);
-  if (error) throw error;
+  for (let tries = 1; ; tries++) {
+    const slug = await pickSlug(values.nameEn, id, tries);
+    const { error } = await supabase()
+      .from("clients")
+      .update({ ...clientPayload(values), slug })
+      .eq("id", id);
+    if (error && slugTaken(error) && tries < 20) continue;
+    if (error) throw error;
+    return;
+  }
 }
 
 // The clients list shows one status per client: it mirrors the client's NEWEST package round
@@ -196,6 +213,16 @@ export async function setRoundPaymentStatus(roundId: string, clientId: string, s
 
 export async function setClientManager(id: string, managerId: string | null): Promise<void> {
   const { error } = await supabase().from("clients").update({ manager_id: managerId }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function setClientBranch(id: string, branchId: string | null): Promise<void> {
+  const { error } = await supabase().from("clients").update({ branch_id: branchId }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function setClientLifecycle(id: string, lifecycle: NonNullable<Client["lifecycle"]>): Promise<void> {
+  const { error } = await supabase().from("clients").update({ lifecycle }).eq("id", id);
   if (error) throw error;
 }
 
@@ -238,10 +265,11 @@ type StaffRow = {
   bank_account_name: string | null;
   team_id: string | null;
   position_id: string | null;
+  branch_id: string | null;
 };
 
 const STAFF_COLUMNS =
-  "id, name, position, phone, email, hire_date, base_salary, avatar_color, role, can_view_accounting, permissions, photo_url, bank_name, bank_account_no, bank_account_name, team_id, position_id";
+  "id, name, position, phone, email, hire_date, base_salary, avatar_color, role, can_view_accounting, permissions, photo_url, bank_name, bank_account_no, bank_account_name, team_id, position_id, branch_id";
 
 const fromStaffRow = (r: StaffRow): Staff => ({
   id: r.id,
@@ -260,6 +288,7 @@ const fromStaffRow = (r: StaffRow): Staff => ({
   bankAccountName: r.bank_account_name ?? undefined,
   teamId: r.team_id ?? undefined,
   positionId: r.position_id ?? undefined,
+  branchId: r.branch_id ?? undefined,
 });
 
 export async function listStaff(): Promise<Staff[]> {
@@ -291,6 +320,7 @@ export async function createStaffRow(values: Omit<Staff, "id">): Promise<Staff> 
       permissions: values.permissions,
       team_id: values.teamId ?? null,
       position_id: values.positionId ?? null,
+      branch_id: values.branchId ?? null,
     })
     .select(STAFF_COLUMNS)
     .single();
@@ -312,8 +342,34 @@ export async function updateStaffRow(id: string, values: Omit<Staff, "id">): Pro
     permissions: values.permissions,
     team_id: values.teamId ?? null,
     position_id: values.positionId ?? null,
+    branch_id: values.branchId ?? null,
   };
   const { error } = await supabase().from("staff").update(patch).eq("id", id);
+  if (error) throw error;
+}
+
+// ── Branches ─────────────────────────────────────────────────────────────
+export async function listBranches(): Promise<Branch[]> {
+  return memo("branches", async () => {
+    const { data, error } = await supabase().from("branches").select("id, name, sort_order").order("sort_order").order("created_at");
+    if (error) throw error;
+    return (data ?? []).map((r) => ({ id: r.id, name: r.name, sortOrder: r.sort_order }));
+  });
+}
+
+export async function createBranch(name: string, sortOrder: number): Promise<Branch> {
+  const { data, error } = await supabase().from("branches").insert({ name: name.trim(), sort_order: sortOrder }).select("id, name, sort_order").single();
+  if (error) throw error;
+  return { id: data.id, name: data.name, sortOrder: data.sort_order };
+}
+
+export async function renameBranch(id: string, name: string): Promise<void> {
+  const { error } = await supabase().from("branches").update({ name: name.trim() }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteBranch(id: string): Promise<void> {
+  const { error } = await supabase().from("branches").delete().eq("id", id);
   if (error) throw error;
 }
 
@@ -596,9 +652,16 @@ export async function listTaskAssignments(): Promise<Pick<Task, "id" | "assignee
 
 // Slim read for the clients list: which stage every clip is in, per client.
 export async function listTaskStageRows(): Promise<{ clientId: string; type: string }[]> {
-  const { data, error } = await supabase().from("tasks").select("client_id, type");
-  if (error) throw error;
-  return (data as { client_id: string; type: string }[]).map((r) => ({ clientId: r.client_id, type: r.type }));
+  // at most 1000 rows come back per request: read page by page
+  const PAGE = 1000;
+  const rows: { client_id: string; type: string }[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase().from("tasks").select("client_id, type").order("id").range(from, from + PAGE - 1);
+    if (error) throw error;
+    rows.push(...((data ?? []) as typeof rows));
+    if ((data ?? []).length < PAGE) break;
+  }
+  return rows.map((r) => ({ clientId: r.client_id, type: r.type }));
 }
 
 export async function createTaskRow(values: Omit<Task, "id">): Promise<Task> {
@@ -1625,6 +1688,10 @@ export async function assignPackageToClient(clientId: string, packageId: string)
     .select("id, client_id, package_id, assigned_at, amount, payment_status")
     .single();
   if (error) throw error;
+
+  // a new package means the client is running again, whatever was set by hand before
+  const { error: e2 } = await db.from("clients").update({ lifecycle: "" }).eq("id", clientId);
+  if (e2) console.error(e2);
 
   // no quotation is made here: the team creates each document from the package card
   await syncClientPaymentStatus(clientId);

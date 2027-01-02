@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { caller, signedDraftUrl, signedDraftUrls } from "@/lib/draftsServer";
-import { workspaceDb } from "@/lib/supabase/workspaceDb";
+import { caller, callerDb, signedDraftUrl, signedDraftUrls } from "@/lib/draftsServer";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +10,7 @@ export async function GET(request: NextRequest) {
   const c = await caller(request);
   if (c instanceof NextResponse) return c;
   if (c.ownOnly) return NextResponse.json({ error: "not available for this account" }, { status: 403 });
-  const db = workspaceDb(c.workspaceId);
+  const db = callerDb(c);
 
   const { data: tasks, error } = await db
     .from("tasks")

@@ -23,12 +23,20 @@ export interface Client {
   brandImages: string[]; // reference images (logo, mood board, ...) — public URLs
   managerId?: string; // staff member responsible for this client
   category?: string; // "" = customer; else our own work (พร้อมโพส, Tradetalk, …): clips skip the client approval
+  branchId?: string; // branch that looks after this client
+  lifecycle?: "" | "active" | "finished" | "ended"; // set by hand; "" = worked out from the clips (lib/clientStatus)
   parentId?: string; // another business of the same customer (this one sits under the main client)
 }
 
 export type StaffRole = "owner" | "staff";
 
 export interface Team {
+  id: string;
+  name: string;
+  sortOrder: number;
+}
+
+export interface Branch {
   id: string;
   name: string;
   sortOrder: number;
@@ -45,6 +53,7 @@ export interface Staff {
   baseSalary: number;
   role: StaffRole;
   permissions: Permissions;
+  branchId?: string; // sees only this branch's clients; empty = every branch
   teamId?: string; // team the staff member belongs to
   positionId?: string; // picked from the positions list
   photoUrl?: string; // data URL, self-uploaded via /profile

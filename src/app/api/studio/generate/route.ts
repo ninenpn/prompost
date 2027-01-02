@@ -38,10 +38,10 @@ export async function POST(request: NextRequest) {
   // AI runs on the platform owner's paid key: only workspaces it was switched on for
   const { data: wsRow } = await createAdminClient().from("workspaces").select("ai_enabled").eq("id", live.workspaceId).maybeSingle();
   if (!wsRow?.ai_enabled) return NextResponse.json({ error: "AI ยังไม่ได้เปิดให้ workspace นี้" }, { status: 403 });
-  const db = workspaceDb(live.workspaceId);
+  const db = workspaceDb(live.workspaceId, live.branchId);
   const cap = Number(process.env.AI_DAILY_CAP_THB ?? 100);
   const dayStart = new Date(`${bangkokDay(new Date())}T00:00:00+07:00`).toISOString();
-  const { data: today } = await db.from("ai_runs").select("cost_thb").gte("created_at", dayStart);
+  const { data: today } = await workspaceDb(live.workspaceId).from("ai_runs").select("cost_thb").gte("created_at", dayStart);
   const spent = (today ?? []).reduce((s, r) => s + Number(r.cost_thb ?? 0), 0);
   if (spent >= cap) return NextResponse.json({ error: `ใช้ถึงเพดานวันนี้แล้ว (${spent.toFixed(2)}/${cap} บาท) — ปรับ AI_DAILY_CAP_THB หรือรอพรุ่งนี้` }, { status: 429 });
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { COLOR_STEMS, PALETTE } from "@/lib/colors";
 import { ALL_PERMISSIONS, PERMISSION_KEYS, PERMISSION_LABELS, type Permissions } from "@/lib/permissions";
-import type { Position, Staff, Team } from "@/lib/types";
+import type { Branch, Position, Staff, Team } from "@/lib/types";
 import { normalizeUsername, passwordError, usernameError, USERNAME_HINT } from "@/lib/accountRules";
 
 const AVATAR_COLORS = [
@@ -23,6 +23,7 @@ export function StaffModal({
   initial,
   initialUsername,
   teams,
+  branches,
   positions,
   onCreateTeam,
   onClose,
@@ -31,6 +32,7 @@ export function StaffModal({
   initial?: Staff;
   initialUsername?: string | null;
   teams: Team[];
+  branches: Branch[];
   positions: Position[];
   onCreateTeam: (name: string) => Promise<Team>;
   onClose: () => void;
@@ -40,6 +42,7 @@ export function StaffModal({
   const [position, setPosition] = useState(initial?.position ?? "");
   const [positionId, setPositionId] = useState(initial?.positionId ?? "");
   const [teamId, setTeamId] = useState(initial?.teamId ?? "");
+  const [branchId, setBranchId] = useState(initial?.branchId ?? "");
   const [teamOptions, setTeamOptions] = useState(teams);
   const [newTeam, setNewTeam] = useState("");
   const [phone, setPhone] = useState(initial?.phone ?? "");
@@ -87,6 +90,7 @@ export function StaffModal({
         position: positions.find((p) => p.id === positionId)?.name ?? position.trim(),
         positionId: positionId || undefined,
         teamId: teamId || undefined,
+        branchId: initial?.role === "owner" ? undefined : branchId || undefined,
         phone,
         email,
         hireDate,
@@ -154,6 +158,22 @@ export function StaffModal({
               />
             )}
           </Field>
+          {branches.length > 0 && initial?.role !== "owner" && (
+            <Field label="สาขา">
+              <select
+                value={branchId}
+                onChange={(e) => setBranchId(e.target.value)}
+                className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-300"
+              >
+                <option value="">ส่วนกลาง — เห็นลูกค้าทุกสาขา</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} — เห็นเฉพาะลูกค้าสาขานี้
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
           <Field label="ทีม">
             <select
               value={teamId}

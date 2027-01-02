@@ -10,8 +10,9 @@ import { Card } from "@/components/ui/Card";
 import { LoadingView } from "@/components/ui/LoadingView";
 import { ClientSubNav } from "@/components/clients/ClientSubNav";
 import { PortalPinStatus } from "@/components/clients/PortalPinStatus";
-import { getClient, listClients, updateClientRow, listStaff } from "@/lib/supabase/queries";
-import type { Client, EntityType, Staff } from "@/lib/types";
+import { getClient, listBranches, listClients, updateClientRow, listStaff } from "@/lib/supabase/queries";
+import { useAuth } from "@/lib/auth/AuthContext";
+import type { Branch, Client, EntityType, Staff } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 
@@ -22,6 +23,8 @@ const labelClass = "mb-1 block text-xs font-medium text-gray-500";
 export default function ClientInfoPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const auth = useAuth();
+  const [branches, setBranches] = useState<Branch[]>([]);
 
   const [client, setClient] = useState<Client | null>(null);
   const [loading, setLoading] = useState(true);
@@ -32,6 +35,7 @@ export default function ClientInfoPage() {
 
   useEffect(() => {
     listStaff().then(setStaffList).catch(console.error);
+    listBranches().then(setBranches).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -215,6 +219,28 @@ export default function ClientInfoPage() {
               ))}
             </select>
           </div>
+
+          <div className="sm:w-1/2">
+            <label className={labelClass}>สถานะลูกค้า</label>
+            <select value={client.lifecycle ?? ""} onChange={(e) => patch({ lifecycle: e.target.value as Client["lifecycle"] })} className={inputClass}>
+              <option value="">อัตโนมัติ (ดูจากงานที่เหลือ)</option>
+              <option value="active">กำลังทำงาน</option>
+              <option value="finished">จบแพ็กเกจเดียว</option>
+              <option value="ended">ไม่ต่อสัญญา</option>
+            </select>
+          </div>
+
+          {branches.length > 0 && !auth.branchId && (
+            <div className="sm:w-1/2">
+              <label className={labelClass}>สาขา (พนักงานของสาขาอื่นจะไม่เห็นลูกค้านี้)</label>
+              <select value={client.branchId ?? ""} onChange={(e) => patch({ branchId: e.target.value || undefined })} className={inputClass}>
+                <option value="">ยังไม่ระบุสาขา</option>
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>{b.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="sm:w-1/2">
             <label className={labelClass}>คนดูแล</label>

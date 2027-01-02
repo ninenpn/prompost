@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
 
   const body = await request.json().catch(() => ({}));
   if (!isUuid(body.clientId)) return NextResponse.json({ error: "ต้องมี clientId" }, { status: 400 });
-  const db = workspaceDb(live.workspaceId);
+  const db = workspaceDb(live.workspaceId, live.branchId);
   const { data: client } = await db.from("clients").select("id, name").eq("id", body.clientId).maybeSingle();
   if (!client) return NextResponse.json({ error: "ไม่พบลูกค้า" }, { status: 404 });
 

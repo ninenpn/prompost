@@ -14,9 +14,9 @@ const dateLabel = (iso: string) => `${Number(iso.slice(8))} ${THAI_MONTHS[Number
 export async function buildDigestText(
   workspaceId: string,
   now = new Date(),
-  opts: { topics?: string[]; teamId?: string | null } = {},
+  opts: { topics?: string[]; teamId?: string | null; branchId?: string | null } = {},
 ): Promise<string | null> {
-  const db = workspaceDb(workspaceId);
+  const db = workspaceDb(workspaceId, opts.branchId);
   const today = bangkokDay(now);
   const [clients, staff, tasks, invoices, rounds, receipts, leave, quotes, txs] = await Promise.all([
     db.from("clients").select("id, name"),
@@ -44,6 +44,13 @@ export async function buildDigestText(
 
   // a team channel only reports its own people's work and leave
   let teamMembers: Set<string> | null = null;
+  // a branch's summary: leave of its own people (its clients are already the only ones loaded)
+  let branchPeople: Set<string> | null = null;
+  if (opts.branchId) {
+    const { data, error } = await db.from("staff").select("id").eq("branch_id", opts.branchId);
+    if (error) throw error;
+    branchPeople = new Set((data ?? []).map((s) => s.id as string));
+  }
   if (opts.teamId) {
     const { data, error } = await db.from("staff").select("id").eq("team_id", opts.teamId);
     if (error) throw error;
@@ -67,7 +74,7 @@ export async function buildDigestText(
     })),
     rounds: billing.rounds,
     receipts: billing.receipts,
-    leave: leave.data!.filter((l) => !teamMembers || teamMembers.has(l.staff_id)).map((l) => ({ staffId: l.staff_id, dateFrom: l.date_from, dateTo: l.date_to, status: l.status })),
+    leave: leave.data!.filter((l) => (!teamMembers || teamMembers.has(l.staff_id)) && (!branchPeople || branchPeople.has(l.staff_id))).map((l) => ({ staffId: l.staff_id, dateFrom: l.date_from, dateTo: l.date_to, status: l.status })),
   });
   return digestToText(opts.topics ? filterDigest(digest, opts.topics) : digest, dateLabel(today));
 }

@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "invalid request" }, { status: 400 });
   }
 
-  const db = workspaceDb(live.workspaceId);
+  const db = workspaceDb(live.workspaceId, live.branchId);
   const { data: task } = await db
     .from("tasks")
     .select("id, title, type, status, client_id, assignee_id, editor_id, revision_count, clients(name, manager_id)")

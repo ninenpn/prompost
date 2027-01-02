@@ -32,6 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     permissions: live?.permissions ?? (claims.role === "owner" ? ALL_PERMISSIONS : NO_PERMISSIONS),
     hideInternal: live?.hideInternal ?? false,
     ownOnly: live?.ownOnly ?? false,
+    branchId: live?.branchId ?? null,
   };
 
   // People locked to their own work see this single screen on every URL; the

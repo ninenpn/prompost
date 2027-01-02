@@ -104,6 +104,7 @@ export async function fetchLiveAccessUncached(staffId: string): Promise<{
   name: string;
   hideInternal: boolean; // position flagged "hide internal" (e.g. outsourced editors)
   ownOnly: boolean; // position locked to "my work only" (served by /api/my/*)
+  branchId: string | null; // staff of one branch see only its clients; null = every branch
   workspaceId: string; // every query this person makes is limited to this workspace
   mustChangePassword: boolean; // still on the old 4-digit PIN: pick a real password first
 } | null> {
@@ -113,7 +114,7 @@ export async function fetchLiveAccessUncached(staffId: string): Promise<{
   if (!url || !key) return null;
   try {
     const res = await fetch(
-      `${url}/rest/v1/staff?id=eq.${encodeURIComponent(staffId)}&select=name,role,is_active,permissions,can_view_accounting,workspace_id,positions(hide_internal,own_only),accounts(must_change_password)`,
+      `${url}/rest/v1/staff?id=eq.${encodeURIComponent(staffId)}&select=name,role,is_active,permissions,can_view_accounting,workspace_id,branch_id,positions(hide_internal,own_only),accounts(must_change_password)`,
       { headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: "no-store" },
     );
     if (!res.ok) return null;
@@ -128,6 +129,7 @@ export async function fetchLiveAccessUncached(staffId: string): Promise<{
       active: Boolean(r.is_active),
       role,
       name: r.name,
+      branchId: role !== "owner" ? ((r.branch_id as string | null) ?? null) : null,
       // owners always see everything
       hideInternal: role !== "owner" && Boolean(r.positions?.hide_internal),
       ownOnly: role !== "owner" && Boolean(r.positions?.own_only),

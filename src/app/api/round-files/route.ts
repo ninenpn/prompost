@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
   if (me instanceof NextResponse) return me;
   const id = request.nextUrl.searchParams.get("id");
   if (!isUuid(id)) return NextResponse.json({ error: "invalid request" }, { status: 400 });
-  const { data: row } = await workspaceDb(me.workspaceId).from("round_files").select("path, name").eq("id", id).maybeSingle();
+  const { data: row } = await workspaceDb(me.workspaceId, me.branchId).from("round_files").select("path, name").eq("id", id).maybeSingle();
   if (!row) return NextResponse.json({ error: "not found" }, { status: 404 });
   const { data } = await createAdminClient().storage.from("round-files").createSignedUrl(row.path, 60 * 10, { download: row.name });
   if (!data?.signedUrl) return NextResponse.json({ error: "ไม่พบไฟล์" }, { status: 404 });
@@ -36,7 +36,7 @@ export async function DELETE(request: NextRequest) {
   if (!me.canWrite) return NextResponse.json({ error: "needs documents/accounting permission" }, { status: 403 });
   const id = request.nextUrl.searchParams.get("id");
   if (!isUuid(id)) return NextResponse.json({ error: "invalid request" }, { status: 400 });
-  const db = workspaceDb(me.workspaceId);
+  const db = workspaceDb(me.workspaceId, me.branchId);
   const { data: row } = await db.from("round_files").select("path").eq("id", id).maybeSingle();
   if (!row) return NextResponse.json({ error: "not found" }, { status: 404 });
   await createAdminClient().storage.from("round-files").remove([row.path]);

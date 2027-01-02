@@ -7,17 +7,20 @@
 // staff member's DevTools and the whole database, so they are deliberately
 // conservative: unknown tables and RPCs are refused.
 
+import { applyBranch } from "../branchRules.ts";
+
 export type ProxyAccess = {
   staffId: string;
   role: "owner" | "staff";
   hideInternal?: boolean; // position that must not see internal data (e.g. edit difficulty)
   ownOnly?: boolean; // locked to /api/my/* — the generic database proxy is closed to them (except their own inbox)
+  branchId?: string | null; // staff of one branch: only that branch's clients (null = every branch)
   workspaceId: string; // every row read or written is pinned to this workspace
   permissions: { documents: boolean; accounting: boolean; othersPayroll: boolean; mc?: boolean; studio?: boolean };
 };
 
 export type ProxyDecision =
-  | { ok: true; search: string; minimalReturn?: boolean; body?: unknown }
+  | { ok: true; search: string; minimalReturn?: boolean; body?: unknown; clientIds?: string[]; parentIds?: string[] }
   | { ok: false; status: number; reason: string };
 
 const deny = (status: number, reason: string): ProxyDecision => ({ ok: false, status, reason });
@@ -28,6 +31,7 @@ const TABLES = new Set([
   "ai_playbook_versions",
   "ai_playbooks",
   "ai_runs",
+  "branches",
   "client_ci",
   "client_context",
   "client_notes",
@@ -122,10 +126,18 @@ export function authorizeProxyRequest(input: ProxyInput): ProxyDecision {
     const t = input.path.split("/").filter(Boolean)[2] ?? "";
     if (!MERGE_UPSERT_TABLES.has(t)) return deny(403, "overwriting rows is not allowed here");
   }
-  const decision = authorizeCore(input);
+  let decision = authorizeCore(input);
   if (!decision.ok) return decision;
   const method = input.method.toUpperCase();
   const parts = input.path.split("/").filter(Boolean);
+
+  // staff of one branch: reads and writes stay inside it
+  if (input.access.branchId && input.access.role !== "owner" && parts[2] !== "rpc") {
+    const b = applyBranch({ method, table: parts[2], params: new URLSearchParams(decision.search), body: input.body, merge: /merge-duplicates/i.test(input.prefer ?? ""), branchId: input.access.branchId });
+    if (!b.ok) return deny(403, b.reason);
+    decision = { ...decision, search: `?${b.params.toString()}`, clientIds: b.clientIds, parentIds: b.parentIds };
+    input = { ...input, body: b.body };
+  }
 
   if (parts[2] === "rpc") {
     const body = input.body && typeof input.body === "object" && !Array.isArray(input.body) ? input.body : {};
@@ -274,7 +286,7 @@ function authorizeCore(input: {
     if (write && (select === null || select.includes("*"))) minimalReturn = true;
   }
 
-  if ((table === "task_settings" || table === "teams") && write && !isOwner) return deny(403, "owner only");
+  if ((table === "task_settings" || table === "teams" || table === "branches") && write && !isOwner) return deny(403, "owner only");
   // revision history is written by the server routes only
   if (table === "task_revisions" && write) return deny(403, "written by the server only");
 

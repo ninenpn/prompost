@@ -11,6 +11,7 @@ export type AuthInfo = {
   permissions: Permissions;
   hideInternal?: boolean;
   ownOnly?: boolean;
+  branchId?: string | null; // set = sees only this branch's clients (enforced on the server)
 };
 
 const AuthContext = createContext<AuthInfo | null>(null);

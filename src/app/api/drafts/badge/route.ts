@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { caller } from "@/lib/draftsServer";
-import { workspaceDb } from "@/lib/supabase/workspaceDb";
+import { caller, callerDb } from "@/lib/draftsServer";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +11,7 @@ export async function GET(request: NextRequest) {
   const c = await caller(request);
   if (c instanceof NextResponse) return c;
   if (c.ownOnly) return NextResponse.json({ review: [], deliver: [], revise: [] });
-  const db = workspaceDb(c.workspaceId);
+  const db = callerDb(c);
   const { data: tasks, error } = await db
     .from("tasks")
     .select("id, type, client_id, editor_id, assignee_id, revision_count")
