@@ -1,5 +1,8 @@
 "use client";
 
+import { LineConnect } from "@/components/line/LineConnect";
+import { MyInfoCard } from "@/components/staff/MyInfoCard";
+import { GoogleLink } from "@/components/auth/GoogleLink";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera } from "lucide-react";
@@ -102,6 +105,11 @@ export default function ProfilePage() {
     <>
       <Topbar back="/dashboard" title="โปรไฟล์" subtitle="แก้ไขชื่อและรูปโปรไฟล์ของคุณ" />
       <div className="flex-1 space-y-6 p-6">
+        <div className="max-w-sm space-y-3 empty:hidden">
+          <LineConnect />
+          <MyInfoCard />
+          <GoogleLink />
+        </div>
         <div className="max-w-sm space-y-6 rounded-2xl border border-gray-100 bg-white p-6 shadow-card">
           <div className="flex flex-col items-center gap-3">
             <button
