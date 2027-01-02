@@ -363,3 +363,13 @@ test("the income/expense ledger: owner, accounting, documents or the totals repo
   // nor through another table
   for (const t of ["receipts", "clients"]) assert.equal(run(staff, "GET", `rest/v1/${t}`, "?select=id,transactions(amount)").ok, false, t);
 });
+
+test("a function name can't be used as a column to fetch the whole row", () => {
+  for (const who of [owner, staff, hidden]) {
+    for (const q of ["?select=id,row_to_json", "?select=x:to_jsonb", "?select=id&row_to_json=like.*x*", "?select=id&order=record_out", "?select=id&or=(to_json.like.*x*,id.is.null)"]) {
+      assert.equal(run(who, "GET", "rest/v1/tasks", q).ok, false, q);
+    }
+  }
+  // ordinary text that happens to contain such a word is fine
+  assert.equal(run(owner, "GET", "rest/v1/clients", "?select=id&name=ilike.*json*").ok, true);
+});

@@ -33,6 +33,7 @@ import {
 import { effectivePayments, roundBalance, suggestedInvoiceItems, suggestedQuoteItems, type Round } from "@/lib/billing";
 import { InvoiceModal, type InvoiceFormValues } from "@/components/accounting/InvoiceModal";
 import type { Client, ClientPackage, Package, Quotation, Receipt, Transaction } from "@/lib/types";
+import { slipLink } from "@/lib/slip";
 import { cn } from "@/lib/utils";
 
 const currency = (n: number) => n.toLocaleString("th-TH", { minimumFractionDigits: 0 });
@@ -157,7 +158,7 @@ export default function AccountingPage() {
         t.category,
         t.description ?? "",
         t.type === "income" ? t.amount : -t.amount,
-        t.slipUrl ?? "",
+        t.slipUrl ? `${window.location.origin}${slipLink(t.id)}` : "",
       ]),
     );
   }
@@ -380,7 +381,7 @@ export default function AccountingPage() {
                     <td className="px-5 py-3">
                       {t.slipUrl ? (
                         <a
-                          href={t.slipUrl}
+                          href={slipLink(t.id)}
                           target="_blank"
                           rel="noreferrer"
                           className="flex items-center gap-1 text-xs text-brand-600 hover:underline"

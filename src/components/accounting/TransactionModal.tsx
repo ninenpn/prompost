@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Paperclip, X } from "lucide-react";
+import { slipLink } from "@/lib/slip";
 import type { Client, Transaction, TransactionType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -161,7 +162,7 @@ export function TransactionModal({
 
           {initial?.slipUrl && !slipFile && !removeSlip ? (
             <div className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2 text-sm">
-              <a href={initial.slipUrl} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-brand-600 hover:underline">
+              <a href={slipLink(initial.id)} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-brand-600 hover:underline">
                 <Paperclip size={14} />
                 ดูสลิปที่แนบไว้
               </a>

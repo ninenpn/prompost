@@ -221,7 +221,7 @@ export interface Transaction {
   category: string;
   amount: number;
   description?: string;
-  slipUrl?: string; // local object URL preview until real storage is wired up
+  slipUrl?: string; // where the file is stored (private): open it with slipLink(id)
   occurredAt: string; // ISO date
   occurredTime?: string; // "HH:mm" — optional time of the transfer
   receiptId?: string; // receipt issued for this entry (income)

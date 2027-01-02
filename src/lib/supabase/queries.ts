@@ -1529,7 +1529,6 @@ async function uploadViaSignedUrl(bucket: "slips" | "client-brand" | "footage" |
   return supabase().storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
 
-// Uploads a transaction slip to the public "slips" bucket and returns its URL.
 // Raw footage straight into storage (the file never passes through the server).
 export async function uploadFootage(file: File): Promise<string> {
   return uploadViaSignedUrl("footage", file);
@@ -1545,6 +1544,7 @@ export async function uploadShopImage(file: File): Promise<string> {
   return uploadViaSignedUrl("shop-products", file);
 }
 
+// Transaction slips: private bucket, the returned address only opens through /api/slips (lib/slip.ts).
 export async function uploadSlip(file: File): Promise<string> {
   return uploadViaSignedUrl("slips", file);
 }

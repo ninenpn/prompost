@@ -147,6 +147,10 @@ type ProxyInput = {
 // (`staff?select=accounts(...)`, `account_id(...)`), not as a filter on an embedded column.
 const SERVER_ONLY = /\b(accounts|workspaces|workspace_join_requests|client_portal_pins|auth_rate_events|password_hash|pin_hash|account_id|created_by_account)\b|workspace_id\s*[(!]/i;
 
+// The database accepts a function's name where a column goes: `select=row_to_json` returns the whole
+// row, hidden columns included. No column here is named like one of these.
+const WHOLE_ROW = /\b(\w*json\w*|record_\w+|hash_record\w*|array_agg|quote_\w+|concat\w*|string_agg|xml\w*|hstore|pg_\w+)\b/i;
+
 // Upsert that overwrites an existing row (Prefer: resolution=merge-duplicates) is an update in
 // disguise; outside the owner it's allowed only where it can't do more than a PATCH could.
 const MERGE_UPSERT_TABLES = new Set(["agency_settings", "client_context", "client_ci"]);
@@ -160,6 +164,7 @@ export function authorizeProxyRequest(input: ProxyInput): ProxyDecision {
   if (!ws) return deny(401, "no workspace");
   const params0 = new URLSearchParams(input.search);
   for (const [k, v] of params0.entries()) if (SERVER_ONLY.test(k) || SERVER_ONLY.test(v)) return deny(403, "not available here");
+  for (const [k, v] of params0.entries()) if (WHOLE_ROW.test(k) || (/^(select|order|(not\.)?(and|or))$/i.test(k) && WHOLE_ROW.test(v))) return deny(403, "not available here");
   if (SERVER_ONLY.test(decodeURIComponent(input.path))) return deny(403, "not available here");
   const m = input.method.toUpperCase();
   // the rules read JSON bodies; any other body type (form-encoded, CSV) would slip past them
