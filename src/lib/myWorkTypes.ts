@@ -19,6 +19,7 @@ export type MyTask = {
   finalUrl: string | null;
   revisionCount: number;
   revisionBrief: string | null;
+  needs4k?: boolean; // the client wants a 4K final file
   needsDrive?: boolean; // approved by the client, draft still in the system, no Drive link yet
 };
 

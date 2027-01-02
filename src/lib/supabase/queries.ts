@@ -49,6 +49,7 @@ const supabase = () => createClient();
 
 // ── Clients ────────────────────────────────────────────────────────────
 type ClientRow = {
+  needs_4k?: boolean | null;
   id: string;
   name: string;
   contact_name: string | null;
@@ -74,7 +75,7 @@ type ClientRow = {
 };
 
 const CLIENT_COLUMNS =
-  "id, name, contact_name, phone, color_tag, payment_status, portal_token, name_en, billing_name, slug, portal_enabled, address, tax_id, entity_type, priority, brand_brief, brand_images, manager_id, category, parent_id, branch_id, lifecycle";
+  "id, name, contact_name, phone, color_tag, payment_status, portal_token, name_en, billing_name, slug, portal_enabled, address, tax_id, entity_type, priority, brand_brief, brand_images, manager_id, category, parent_id, branch_id, lifecycle, needs_4k";
 
 const fromClientRow = (r: ClientRow): Client => ({
   id: r.id,
@@ -99,6 +100,7 @@ const fromClientRow = (r: ClientRow): Client => ({
   parentId: r.parent_id ?? undefined,
   branchId: r.branch_id ?? undefined,
   lifecycle: r.lifecycle ?? "",
+  needs4k: Boolean(r.needs_4k),
 });
 
 export async function listClients(): Promise<Client[]> {

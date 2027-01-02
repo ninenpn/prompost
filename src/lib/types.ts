@@ -4,6 +4,7 @@ export type PaymentStatus = "unpaid" | "confirmed" | "deposit" | "paid" | "decli
 export type EntityType = "company" | "individual";
 
 export interface Client {
+  needs4k?: boolean; // wants 4K final files (set on the client page)
   id: string;
   name: string;
   contactName?: string;

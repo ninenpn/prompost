@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   const db = workspaceDb(me.workspaceId);
   const { data, error } = await db
     .from("tasks")
-    .select("id, title, type, status, client_id, edit_date, due_date, script_text, shots, equipment, notes, footage_url, ref_link, final_url, revision_count, revision_brief, clients(name)")
+    .select("id, title, type, status, client_id, edit_date, due_date, script_text, shots, equipment, notes, footage_url, ref_link, final_url, revision_count, revision_brief, clients(name, needs_4k)")
     .or(mineFilter(me.staffId))
     .in("type", [...MY_STAGES])
     .order("edit_date", { ascending: true, nullsFirst: false })
@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
       finalUrl: r.final_url,
       revisionCount: r.revision_count ?? 0,
       revisionBrief: r.revision_brief,
+      needs4k: Boolean((c as { needs_4k?: boolean } | null)?.needs_4k),
     };
   });
   // approved clips whose draft is still here and have no Drive link yet: the editor delivers them

@@ -101,6 +101,7 @@ function TaskCard({ t, onChange }: { t: MyTask; onChange: () => void }) {
       <p className="text-base font-semibold text-gray-900">{t.title}</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         <Deadline label="ส่งงานภายใน" date={t.editDate} />
+        {t.needs4k && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800">ต้องการ 4K</span>}
         {t.revisionCount > 0 && <span className="rounded-full bg-rose-100 px-2.5 py-1 text-[11px] font-medium text-rose-700">แก้รอบที่ {t.revisionCount}</span>}
       </div>
 

@@ -101,6 +101,7 @@ export function UploadSheet({ tasks, onClose, onDone }: { tasks: MyTask[]; onClo
               <p className="text-[11px] text-gray-400">
                 {t.type === "qc" ? "ส่งตรวจแล้ว (อัปเวอร์ชันใหม่ได้)" : t.revisionCount > 0 ? `ต้องแก้ (รอบที่ ${t.revisionCount})` : "กำลังตัดต่อ"}
                 {t.editDate ? ` · ส่งภายใน ${t.editDate}` : ""}
+                {t.needs4k && <b className="text-amber-700"> · ต้องการ 4K</b>}
               </p>
               <DraftUploadButton taskId={t.id} title={`${t.clientName} · ${t.title}`} label={t.type === "edit" ? "อัปดราฟ + ส่งงาน" : "อัปเวอร์ชันใหม่"} onDone={onDone} />
             </div>
