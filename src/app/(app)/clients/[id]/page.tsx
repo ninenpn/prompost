@@ -1,5 +1,6 @@
 "use client";
 
+import { announceChanges } from "@/lib/taskFlow";
 import { clientLinkPath } from "@/lib/slug";
 import { ExternalLink, Sparkles } from "lucide-react";
 import Link from "@/components/ui/Link";
@@ -90,6 +91,7 @@ export default function ClientContentDashboardPage() {
       window.alert(`เพิ่มงานไม่สำเร็จ: ${e instanceof Error ? e.message : "ลองใหม่อีกครั้ง"}`);
       return;
     }
+    announceChanges(null, created);
     setTasks((prev) => [created, ...prev]);
     setCreating(false);
     setToast("สำเร็จ");

@@ -12,6 +12,7 @@ export const LIMITS = {
   joinPerAccountHour: { max: 10, windowMs: HOUR },
   shopOrderPerIpHour: { max: 10, windowMs: HOUR },
   shopSlipPerIpHour: { max: 20, windowMs: HOUR },
+  lineTestPerStaffHour: { max: 5, windowMs: HOUR }, // test messages use the message quota
   lineLinkPerChatHour: { max: 10, windowMs: HOUR },
   saleLeadPerIpHour: { max: 5, windowMs: HOUR },
   waitlistPerIpHour: { max: 5, windowMs: HOUR },

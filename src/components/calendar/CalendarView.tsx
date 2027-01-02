@@ -1,6 +1,7 @@
 "use client";
 
 import { rememberUndo } from "@/lib/undo";
+import { announceChanges } from "@/lib/taskFlow";
 import { useEffect, useMemo, useState } from "react";
 import {
   addDays,
@@ -69,6 +70,7 @@ export function CalendarView() {
 
   async function handleSave(values: TaskFormValues) {
     const created = await createTaskRow(values);
+    announceChanges(null, created);
     setTasks((prev) => [created, ...prev]);
     setModalState("closed");
   }

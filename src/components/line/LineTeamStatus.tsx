@@ -6,7 +6,7 @@ import { lineApi } from "./shared";
 
 // Settings → ระบบ: who still has to connect LINE, and messages that failed.
 export function LineTeamStatus() {
-  const [s, setS] = useState<{ linked: string[]; missing: string[]; sent7d: number; enabled: boolean; token: boolean; scheduleRanAt: string | null; failed: { kind: string; error: string; created_at: string }[] } | null>(null);
+  const [s, setS] = useState<{ linked: string[]; missing: string[]; sent7d: number; queued: number; nextAt: string | null; enabled: boolean; token: boolean; scheduleRanAt: string | null; failed: { kind: string; error: string; created_at: string }[] } | null>(null);
   useEffect(() => void lineApi<NonNullable<typeof s>>("/api/line/status").then(setS).catch(() => {}), []);
   if (!s) return null;
   return (
@@ -20,6 +20,9 @@ export function LineTeamStatus() {
         </div>
       )}
       <p className="text-sm text-gray-600">เชื่อมแล้ว {s.linked.length} คน · ส่งสำเร็จ 7 วันล่าสุด {s.sent7d} ข้อความ</p>
+      {s.queued > 0 && s.nextAt && (
+        <p className="text-sm text-amber-700">รอส่ง {s.queued} ข้อความ · ส่งเร็วสุด {new Date(s.nextAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "short", timeStyle: "short" })}</p>
+      )}
       <p className="text-xs text-gray-500">ตัวตั้งเวลาส่ง: {s.scheduleRanAt ? `ทำงานล่าสุด ${new Date(s.scheduleRanAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "short", timeStyle: "short" })}` : "ยังไม่เคยทำงาน"}</p>
       {s.missing.length > 0 && <p className="text-xs text-gray-500">ยังไม่เชื่อม: {s.missing.join(", ")} (แต่ละคนกด “เชื่อม LINE” ที่หน้าโปรไฟล์ของตัวเอง)</p>}
       {s.failed.length > 0 && (

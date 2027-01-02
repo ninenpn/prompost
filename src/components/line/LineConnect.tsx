@@ -9,6 +9,7 @@ export function LineConnect() {
   const [state, setState] = useState<{ available: boolean; linkedAt: string | null; enabled?: boolean; token?: boolean } | null>(null);
   const [code, setCode] = useState<{ code: string; url: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tested, setTested] = useState(false);
 
   const load = useCallback(() => lineApi<{ available: boolean; linkedAt: string | null }>("/api/line/me").then(setState).catch(() => {}), []);
   useEffect(() => void load(), [load]);
@@ -56,6 +57,14 @@ export function LineConnect() {
           <button disabled={busy} onClick={() => run(async () => setCode(await lineApi("/api/line/me", { method: "POST" })))} className="shrink-0 rounded-lg bg-[#06c755] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">เชื่อม LINE</button>
         )}
       </div>
+      {state.linkedAt && (
+        <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-2">
+          <p className="text-[11px] leading-relaxed text-gray-400">แจ้งเตือนงานส่งช่วง 08:00–22:00 (นอกเวลาจะรอส่งตอนเช้า) และไม่แจ้งเรื่องที่คุณทำเอง</p>
+          <button disabled={busy} onClick={() => run(async () => { await lineApi("/api/line/me", { method: "POST", body: JSON.stringify({ test: true }) }); setTested(true); })} className="shrink-0 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 disabled:opacity-50">
+            {tested ? "ส่งแล้ว ✓" : "ส่งทดสอบ"}
+          </button>
+        </div>
+      )}
       {code && !state.linkedAt && <LinkCodeBox code={code.code} url={code.url} />}
     </div>
   );

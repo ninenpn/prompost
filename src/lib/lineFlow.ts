@@ -8,7 +8,8 @@ export type LineKind = "edit" | "review" | "revise" | "approved";
 // Which events are worth a personal message (the bell in the app keeps everything else).
 export function lineKind(e: NotifyEvent, stage: string): LineKind | null {
   if (e.kind === "handoff" && e.toStage === "edit" && stage === "edit") return "edit";
-  if (e.kind === "editor_assigned" && stage === "edit") return "edit";
+  // a clip given to someone while it is already in editing (new tasks start there without a hand-off)
+  if ((e.kind === "editor_assigned" || e.kind === "assigned") && stage === "edit") return "edit";
   if (e.kind === "handoff" && e.toStage === "qc" && stage === "qc") return "review";
   if ((e.kind === "qc_revise" || e.kind === "client_revise") && stage === "edit") return "revise";
   if (e.kind === "client_pass") return "approved";

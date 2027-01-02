@@ -12,7 +12,8 @@ test("only the moments in the flow send a message", () => {
   assert.equal(lineKind(e("client_revise", "edit"), "edit"), "revise");
   assert.equal(lineKind(e("client_revise", "plan"), "plan"), null);
   assert.equal(lineKind(e("client_pass"), "approved"), "approved");
-  assert.equal(lineKind(e("assigned"), "edit"), null);
+  assert.equal(lineKind(e("assigned"), "edit"), "edit");
+  assert.equal(lineKind(e("assigned"), "shoot"), null);
 });
 
 test("who hears it: the keeper falls back to manager then owner, never the person who did it", () => {
