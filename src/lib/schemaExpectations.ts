@@ -12,6 +12,7 @@ export const SCHEMA_EXPECTATIONS: { table: string; columns: string; migration: s
   { table: "client_packages", columns: "amount", migration: "0023" },
   { table: "receipts", columns: "client_package_id, description", migration: "0023, 0026" },
   { table: "tasks", columns: "cover_url", migration: "0024" },
+  { table: "tasks", columns: "stage_at, stage_at_approx", migration: "0075" },
   { table: "transactions", columns: "occurred_time, receipt_id", migration: "0016, 0024" },
   { table: "agency_settings", columns: "signature_url", migration: "0025" },
   { table: "quotations", columns: "file_url", migration: "0027" },

@@ -15,9 +15,11 @@ import { isInternalClient } from "@/lib/workflow";
 import { notifyTaskEvent, patchTaskWithFlow } from "@/lib/taskFlow";
 import { rememberUndo } from "@/lib/undo";
 import { cn } from "@/lib/utils";
+import { daysSince, waitLevel } from "@/lib/waiting";
 
-type DeliverItem = FeedItem;
-type TrackItem = FeedItem & { brief?: string; editDate?: string | null };
+type TrackItem = FeedItem & { brief?: string; editDate?: string | null; since?: string | null; sinceApprox?: boolean; askedBy?: string; managed?: boolean };
+type DeliverItem = TrackItem;
+type Scope = "all" | "managed" | "mine";
 type Tab = "review" | "client" | "revise" | "deliver";
 
 // New UI "ตรวจงาน": a story row of clients with drafts waiting (ALL first), then
@@ -57,16 +59,10 @@ export default function V2ReviewPage() {
     load();
   }, [load]);
 
-  const clients = useMemo(() => {
-    const m = new Map<string, { item: FeedItem; count: number }>();
-    for (const it of items) {
-      const e = m.get(it.clientId);
-      if (e) e.count += 1;
-      else m.set(it.clientId, { item: it, count: 1 });
-    }
-    return [...m.values()];
-  }, [items]);
-  const shown = filter === "all" ? items : items.filter((i) => i.clientId === filter);
+  const clients = useMemo(() => byClient(items), [items]);
+  // the picked client may have no clip left here
+  const picked = clients.some((c) => c.item.clientId === filter) ? filter : "all";
+  const shown = picked === "all" ? items : items.filter((i) => i.clientId === picked);
 
   function flash(msg: string) {
     setToast(msg);
@@ -140,27 +136,7 @@ export default function V2ReviewPage() {
             </button>
           ))}
         </div>
-        {tab === "review" && clients.length > 0 && stories && (
-          <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
-            <button onClick={() => setFilter("all")} className="flex w-16 shrink-0 flex-col items-center gap-1">
-              <span className={cn("rounded-full p-[3px]", filter === "all" ? "bg-gradient-to-tr from-amber-400 via-rose-500 to-fuchsia-600" : "bg-gray-200")}>
-                <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-white bg-gray-900 text-sm font-bold text-white">ALL</span>
-              </span>
-              <span className="text-[11px] text-gray-700">ทั้งหมด</span>
-            </button>
-            {clients.map(({ item, count }) => (
-              <button key={item.clientId} onClick={() => setFilter(item.clientId)} className="relative flex w-16 shrink-0 flex-col items-center gap-1">
-                <span className={cn("rounded-full p-[3px]", filter === item.clientId ? "bg-gradient-to-tr from-amber-400 via-rose-500 to-fuchsia-600" : "bg-gray-200")}>
-                  <span className="block overflow-hidden rounded-full border-2 border-white">
-                    <ClientAvatar item={item} size="h-14 w-14" />
-                  </span>
-                </span>
-                <span className="absolute right-0 top-0 min-w-5 rounded-full border-2 border-white bg-rose-500 px-1 text-center text-[10px] font-bold leading-4 text-white">{count}</span>
-                <span className="w-full truncate text-[11px] text-gray-700">{item.clientName}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        {tab === "review" && clients.length > 0 && stories && <ClientStories clients={clients} value={picked} onPick={setFilter} />}
       </div>
 
       <div className="relative min-h-0 flex-1">
@@ -181,9 +157,9 @@ export default function V2ReviewPage() {
             <ReviewFeed items={shown} variant="team" onFeedScroll={() => setStories(false)} onPass={pass} onComment={comment} onRevise={revise} onDeleteComment={removeComment} />
           )
         ) : tab === "client" ? (
-          <TrackList key="client" items={waiting} empty="ไม่มีคลิปรอลูกค้าตรวจ" note="ส่งให้ลูกค้าแล้ว ยังไม่อนุมัติ — กดชื่อลูกค้าเพื่อเข้าหน้าลูกค้า (มีลิงก์ไว้ส่งตาม)" />
+          <TrackList key="client" items={waiting} label="ส่งให้ลูกค้า" empty="ไม่มีคลิปรอลูกค้าตรวจ" note="ส่งให้ลูกค้าแล้ว ยังไม่อนุมัติ — กดชื่อลูกค้าเพื่อเข้าหน้าลูกค้า (มีลิงก์ไว้ส่งตาม)" />
         ) : tab === "revise" ? (
-          <TrackList key="revise" items={revising} empty="ไม่มีคลิปรอแก้" note="ถูกส่งกลับให้แก้ (จาก QC หรือลูกค้า) — Editor อัปเวอร์ชันใหม่แล้วจะกลับไปที่ รอ QC" />
+          <TrackList key="revise" items={revising} label="สั่งแก้" empty="ไม่มีคลิปรอแก้" note="ถูกส่งกลับให้แก้ (จาก QC หรือลูกค้า) — Editor อัปเวอร์ชันใหม่แล้วจะกลับไปที่ รอ QC" />
         ) : (
           <DeliverList items={deliver} onDone={(id) => setDeliver((p) => p.filter((x) => x.taskId !== id))} />
         )}
@@ -194,6 +170,82 @@ export default function V2ReviewPage() {
   );
 }
 
+function byClient(items: FeedItem[]) {
+  const m = new Map<string, { item: FeedItem; count: number }>();
+  for (const it of items) {
+    const e = m.get(it.clientId);
+    if (e) e.count += 1;
+    else m.set(it.clientId, { item: it, count: 1 });
+  }
+  return [...m.values()];
+}
+
+// The row of client circles: tap one to see only its clips.
+function ClientStories({ clients, value, onPick }: { clients: { item: FeedItem; count: number }[]; value: string; onPick: (id: string) => void }) {
+  return (
+    <div className="-mx-1 flex shrink-0 gap-3 overflow-x-auto px-1 pb-1">
+      <button onClick={() => onPick("all")} className="flex w-16 shrink-0 flex-col items-center gap-1">
+        <span className={cn("rounded-full p-[3px]", value === "all" ? "bg-gradient-to-tr from-amber-400 via-rose-500 to-fuchsia-600" : "bg-gray-200")}>
+          <span className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-white bg-gray-900 text-sm font-bold text-white">ALL</span>
+        </span>
+        <span className="text-[11px] text-gray-700">ทั้งหมด</span>
+      </button>
+      {clients.map(({ item, count }) => (
+        <button key={item.clientId} onClick={() => onPick(item.clientId)} className="relative flex w-16 shrink-0 flex-col items-center gap-1">
+          <span className={cn("rounded-full p-[3px]", value === item.clientId ? "bg-gradient-to-tr from-amber-400 via-rose-500 to-fuchsia-600" : "bg-gray-200")}>
+            <span className="block overflow-hidden rounded-full border-2 border-white">
+              <ClientAvatar item={item} size="h-14 w-14" />
+            </span>
+          </span>
+          <span className="absolute right-0 top-0 min-w-5 rounded-full border-2 border-white bg-rose-500 px-1 text-center text-[10px] font-bold leading-4 text-white">{count}</span>
+          <span className="w-full truncate text-[11px] text-gray-700">{item.clientName}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// The filters of the follow-up lists: whose clips (everyone's, the clients I look after, the
+// clips I edit), then which client. Longest waiting first.
+function useFollowUp(all: TrackItem[], initial: Scope) {
+  const auth = useAuth();
+  const [scope, setScope] = useState<Scope>(initial);
+  const [client, setClient] = useState("all");
+  const of = (k: Scope) => (k === "all" ? all : all.filter((i) => (k === "managed" ? i.managed : i.editorId === auth.staffId)));
+  const scoped = of(scope);
+  const clients = byClient(scoped).sort((a, b) => b.count - a.count);
+  const picked = clients.some((c) => c.item.clientId === client) ? client : "all";
+  const items = scoped.filter((i) => picked === "all" || i.clientId === picked).sort((a, b) => (a.since ?? "").localeCompare(b.since ?? ""));
+  const filters = (
+    <>
+      <div className="grid grid-cols-3 gap-1 rounded-lg bg-gray-100 p-0.5 text-xs font-medium">
+        {([["all", "ทั้งหมด"], ["managed", "ลูกค้าที่ฉันดูแล"], ["mine", "ที่ฉันตัด"]] as const).map(([k, label]) => (
+          <button key={k} onClick={() => setScope(k)} className={cn("rounded-md px-1 py-1.5", scope === k ? "bg-white text-brand-700 shadow-sm" : "text-gray-500")}>
+            {label} ({of(k).length})
+          </button>
+        ))}
+      </div>
+      {clients.length > 0 && <ClientStories clients={clients} value={picked} onPick={setClient} />}
+      {items.length === 0 && <p className="py-6 text-center text-sm text-gray-400">{scope === "managed" ? "ไม่มีคลิปของลูกค้าที่คุณดูแล" : "ไม่มีคลิปที่คุณตัดในรายการนี้"}</p>}
+    </>
+  );
+  return { items, filters };
+}
+
+// "sent on 2 Jan · waiting 3 days", coloured when it drags on
+function Since({ item, label }: { item: TrackItem; label: string }) {
+  if (!item.since) return null;
+  const days = daysSince(item.since);
+  const level = waitLevel(days);
+  return (
+    <p className={cn("text-xs font-medium", level === "late" ? "text-rose-600" : level === "slow" ? "text-amber-600" : "text-gray-500")}>
+      {label}
+      {item.askedBy === "client" ? " (ลูกค้า)" : item.askedBy === "qc" ? " (QC)" : ""} {item.sinceApprox ? "ประมาณ " : ""}
+      {new Date(item.since).toLocaleDateString("th-TH", { day: "numeric", month: "short", timeZone: "Asia/Bangkok" })} · {days === 0 ? "วันนี้" : `ค้าง ${days} วัน`}
+    </p>
+  );
+}
+
 // Client-approved clips: the clip's editor downloads the draft, puts the final on
 // Drive and pastes the link → the draft file is deleted. "ของฉัน" = clips I edited.
 function DeliverList({ items: all, onDone }: { items: DeliverItem[]; onDone: (taskId: string) => void }) {
@@ -201,15 +253,7 @@ function DeliverList({ items: all, onDone }: { items: DeliverItem[]; onDone: (ta
   const [links, setLinks] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
   const [preview, setPreview] = useState<DeliverItem | null>(null);
-  const mineCount = all.filter((i) => i.editorId === auth.staffId).length;
-  const [scope, setScope] = useState<"mine" | "all">(mineCount > 0 ? "mine" : "all");
-  const items = scope === "mine" ? all.filter((i) => i.editorId === auth.staffId) : all;
-  const scopeBar = (
-    <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-0.5 text-xs font-medium">
-      <button onClick={() => setScope("mine")} className={cn("rounded-md py-1.5", scope === "mine" ? "bg-white text-brand-700 shadow-sm" : "text-gray-500")}>คลิปที่ฉันตัด ({mineCount})</button>
-      <button onClick={() => setScope("all")} className={cn("rounded-md py-1.5", scope === "all" ? "bg-white text-brand-700 shadow-sm" : "text-gray-500")}>ทั้งหมด ({all.length})</button>
-    </div>
-  );
+  const { items, filters } = useFollowUp(all, all.some((i) => i.editorId === auth.staffId) ? "mine" : "all");
   if (all.length === 0)
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 text-white/70">
@@ -220,8 +264,7 @@ function DeliverList({ items: all, onDone }: { items: DeliverItem[]; onDone: (ta
   return (
     <div className="h-full space-y-3 overflow-y-auto bg-gray-50 p-4">
       <p className="text-xs text-gray-500">ลูกค้าอนุมัติแล้ว — <b>Editor ของคลิป</b>เป็นคนส่ง: โหลดไฟล์ → อัปเข้า Drive ของเรา → วางลิงก์ แล้วลูกค้าจะเห็นลิงก์ Final ทันที (ไฟล์ดราฟในระบบจะถูกลบ) · Outsource ส่งเองจากหน้างานของเขา</p>
-      {scopeBar}
-      {items.length === 0 && <p className="py-6 text-center text-sm text-gray-400">ไม่มีคลิปของคุณรอส่ง Drive</p>}
+      {filters}
       {items.map((it) => (
         <div key={it.taskId} className="space-y-2 rounded-2xl border border-gray-100 bg-white p-3 shadow-card">
           <div className="flex items-center gap-2">
@@ -230,6 +273,7 @@ function DeliverList({ items: all, onDone }: { items: DeliverItem[]; onDone: (ta
               <p className="truncate text-sm font-semibold text-gray-900">{it.clientName}</p>
               <p className="truncate text-xs text-gray-500">{it.title}</p>
               <p className="truncate text-[11px] text-gray-400">Editor: {it.editorName || "ยังไม่ได้ตั้ง"}</p>
+              <Since item={it} label="อนุมัติ" />
             </div>
             {it.draft.url && (
               <button onClick={() => setPreview(it)} className="flex items-center gap-1 rounded-lg bg-gray-900 px-2.5 py-1.5 text-xs font-medium text-white">
@@ -281,12 +325,9 @@ function ClipPreview({ item, onClose }: { item: FeedItem; onClose: () => void })
 }
 
 // Follow-up lists (waiting for the client / for changes): everyone's clips, grouped by client.
-function TrackList({ items: all, empty, note }: { items: TrackItem[]; empty: string; note: string }) {
-  const auth = useAuth();
-  const [scope, setScope] = useState<"all" | "mine">("all");
+function TrackList({ items: all, label, empty, note }: { items: TrackItem[]; label: string; empty: string; note: string }) {
   const [preview, setPreview] = useState<TrackItem | null>(null);
-  const mine = all.filter((i) => i.editorId === auth.staffId);
-  const items = [...(scope === "mine" ? mine : all)].sort((a, b) => a.clientName.localeCompare(b.clientName, "th") || (a.editDate ?? "").localeCompare(b.editDate ?? ""));
+  const { items, filters } = useFollowUp(all, "all");
   if (all.length === 0)
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 text-white/70">
@@ -297,11 +338,7 @@ function TrackList({ items: all, empty, note }: { items: TrackItem[]; empty: str
   return (
     <div className="h-full space-y-3 overflow-y-auto bg-gray-50 p-4">
       <p className="text-xs text-gray-500">{note}</p>
-      <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-0.5 text-xs font-medium">
-        <button onClick={() => setScope("all")} className={cn("rounded-md py-1.5", scope === "all" ? "bg-white text-brand-700 shadow-sm" : "text-gray-500")}>ทั้งหมด ({all.length})</button>
-        <button onClick={() => setScope("mine")} className={cn("rounded-md py-1.5", scope === "mine" ? "bg-white text-brand-700 shadow-sm" : "text-gray-500")}>คลิปที่ฉันตัด ({mine.length})</button>
-      </div>
-      {items.length === 0 && <p className="py-6 text-center text-sm text-gray-400">ไม่มีคลิปของคุณในรายการนี้</p>}
+      {filters}
       {items.map((it) => (
         <div key={it.taskId} className="space-y-2 rounded-2xl border border-gray-100 bg-white p-3 shadow-card">
           <div className="flex items-center gap-2">
@@ -314,6 +351,7 @@ function TrackList({ items: all, empty, note }: { items: TrackItem[]; empty: str
                 {it.revisionCount > 0 && ` · แก้รอบที่ ${it.revisionCount}`}
                 {it.editDate && ` · Deadline ${it.editDate}`}
               </p>
+              <Since item={it} label={label} />
             </div>
             {it.draft.url && (
               <button onClick={() => setPreview(it)} className="flex shrink-0 items-center gap-1 rounded-lg bg-gray-900 px-2.5 py-1.5 text-xs font-medium text-white">
