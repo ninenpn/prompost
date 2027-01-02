@@ -12,6 +12,7 @@ export const LIMITS = {
   joinPerAccountHour: { max: 10, windowMs: HOUR },
   shopOrderPerIpHour: { max: 10, windowMs: HOUR },
   shopSlipPerIpHour: { max: 20, windowMs: HOUR },
+  saleLeadPerIpHour: { max: 5, windowMs: HOUR },
   waitlistPerIpHour: { max: 5, windowMs: HOUR },
   jobApplyPerIpHour: { max: 5, windowMs: HOUR },
   feedbackPerIpHour: { max: 300, windowMs: HOUR }, // everyone at the event shares the venue's Wi-Fi

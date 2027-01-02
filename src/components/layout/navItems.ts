@@ -7,7 +7,7 @@ import {
   Gift,
   LayoutDashboard,
   LayoutList,
-  ListPlus,
+  ListPlus, Tag,
   Mic2,
   Package,
   Settings,
@@ -31,6 +31,7 @@ export const LEGACY_ITEMS: NavItem[] = [
   { href: "/menu", label: "Menu", icon: LayoutList },
   { href: "/sale", label: "Sale", icon: Gift, permission: "accounting" },
   { href: "/leads", label: "Waitlist", icon: ListPlus, ownerOnly: true },
+  { href: "/sale-page", label: "หน้าขายแพ็กเกจ", icon: Tag, ownerOnly: true },
   { href: "/recruit", label: "รับสมัครงาน", icon: Briefcase, permission: "recruit" },
   { href: "/packages", label: "แพ็คเกจ", icon: Package },
   { href: "/hr", label: "ข้อมูลของฉัน / วันลา", icon: UserCog, notOwner: true }, // the owner manages staff under ตั้งค่า → พนักงาน (one place)

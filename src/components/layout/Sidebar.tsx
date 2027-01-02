@@ -17,7 +17,7 @@ import {
   Package,
   LayoutList,
   Gift,
-  ListPlus,
+  ListPlus, Tag,
   Settings,
   FileText,
   PanelLeftClose,
@@ -46,6 +46,7 @@ const NAV_ITEMS = [
   { href: "/menu", label: "Menu", icon: LayoutList },
   { href: "/sale", label: "Sale", icon: Gift, permission: "accounting" as const },
   { href: "/leads", label: "Waitlist", icon: ListPlus, ownerOnly: true },
+  { href: "/sale-page", label: "หน้าขายแพ็กเกจ", icon: Tag, ownerOnly: true },
   { href: "/recruit", label: "รับสมัครงาน", icon: Briefcase, permission: "recruit" as const },
   { href: "/packages", label: "แพ็คเกจ", icon: Package },
   { href: "/hr", label: "ข้อมูลของฉัน / วันลา", icon: UserCog, notOwner: true as const },
@@ -113,7 +114,7 @@ export function Sidebar() {
       <nav className={cn("flex-1 space-y-0.5 px-2 py-3", expanded && "lg:px-2")}>
         <p className={cn("hidden px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400", expanded && "lg:block")}>หน้าใหม่ (ทดลอง)</p>
         {[...v2Items, ...items].map((item, i) => {
-          const active = pathname?.startsWith(item.href);
+          const active = pathname === item.href || pathname?.startsWith(`${item.href}/`); // "/sale" must not light up on "/sale-page"
           const Icon = item.icon;
           return (
             <Link
