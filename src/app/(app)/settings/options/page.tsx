@@ -85,7 +85,7 @@ export default function TaskOptionsPage() {
     <>
       <Topbar title="ตั้งค่า" subtitle="ประเภทงานและสี" />
       <SettingsTabs />
-      <div className="flex-1 space-y-6 p-4 sm:p-6">
+      <div className="mx-auto w-full max-w-3xl flex-1 space-y-6 p-4 sm:p-6">
         <section>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-gray-700">ประเภทงาน</h2>

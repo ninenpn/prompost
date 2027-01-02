@@ -65,7 +65,7 @@ export default function StaffDocsPage() {
     <>
       <Topbar title="ตั้งค่า" subtitle="ข้อมูลและเอกสารพนักงาน" />
       <SettingsTabs />
-      <div className="flex-1 space-y-2 p-4 sm:p-6">
+      <div className="mx-auto w-full max-w-3xl flex-1 space-y-2 p-4 sm:p-6">
         <p className="text-xs text-gray-500">พนักงานกรอกเองที่หน้าโปรไฟล์ของตัวเอง เมื่อส่งมาแล้วให้เทียบกับเอกสารแล้วกดยืนยัน ข้อมูลที่ยืนยันแล้วจะเติมลงสัญญาจ้างให้</p>
         {[...people].sort((a, b) => Number(b.status === "submitted") - Number(a.status === "submitted")).map((p) => (
           <div key={p.id} className="rounded-2xl border border-gray-100 bg-white shadow-card">

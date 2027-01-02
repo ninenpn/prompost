@@ -87,6 +87,7 @@ export default function StaffSettingsPage() {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [clientBranches, setClientBranches] = useState<(string | undefined)[]>([]); // branch of every client, to count them
   const [branchFilter, setBranchFilter] = useState(""); // "" = everyone, "none" = head office
+  const [part, setPart] = useState<"people" | "structure">("people");
   const [loading, setLoading] = useState(true);
 
   const [staffModalMode, setStaffModalMode] = useState<"closed" | "create" | { edit: Staff }>(
@@ -357,7 +358,16 @@ export default function StaffSettingsPage() {
     <>
       <Topbar title="ตั้งค่า" subtitle="รายชื่อ เงินเดือน สิทธิ์การเข้าถึง และวันลา" />
       <SettingsTabs />
-      <div className="flex-1 space-y-6 p-6">
+      <div className="mx-auto w-full max-w-4xl flex-1 space-y-6 p-4 sm:p-6">
+        <div className="flex gap-1 rounded-xl bg-gray-100 p-1">
+          {([["people", "พนักงาน"], ["structure", "สาขา · ทีม · ตำแหน่ง"]] as const).map(([k, label]) => (
+            <button key={k} onClick={() => setPart(k)} aria-pressed={part === k} className={cn("flex-1 rounded-lg py-2 text-sm font-medium", part === k ? "bg-white text-gray-900 shadow-sm" : "text-gray-500")}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {part === "structure" ? (
+          <>
         <section>
           <h2 className="mb-3 text-sm font-semibold text-gray-700">Workspace</h2>
           {/* approving someone adds a staff row — reload so they show up below */}
@@ -457,6 +467,9 @@ export default function StaffSettingsPage() {
           </Card>
         </section>
 
+          </>
+        ) : (
+          <>
         <section>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-gray-700">รายชื่อพนักงาน</h2>
@@ -682,6 +695,8 @@ export default function StaffSettingsPage() {
             )}
           </Card>
         </section>
+          </>
+        )}
       </div>
 
       {staffModalMode !== "closed" && (

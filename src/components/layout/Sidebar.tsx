@@ -53,7 +53,7 @@ const NAV_ITEMS = [
   { href: "/documents", label: "เอกสาร", icon: FileText, permission: "documents" as const },
   { href: "/accounting", label: "บัญชี", icon: Wallet, permission: "accounting" as const },
   { href: "/reports", label: "รายงาน", icon: BarChart3, permission: "financialTotals" as const },
-  { href: "/settings/staff", label: "ตั้งค่า / พนักงาน", icon: Settings, ownerOnly: true },
+  { href: "/v2/menu", label: "ตั้งค่า", icon: Settings },
 ];
 
 // new UI pages, being tried out next to the old menu

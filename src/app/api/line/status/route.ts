@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { caller } from "@/lib/draftsServer";
 import { workspaceDb } from "@/lib/supabase/workspaceDb";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { lineEnabledFor, lineTokenSet } from "@/lib/lineDigest";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,8 @@ export async function GET(request: NextRequest) {
     linked: (staff.data ?? []).filter((s) => linked.has(s.id)).map((s) => s.name),
     missing: (staff.data ?? []).filter((s) => !linked.has(s.id)).map((s) => s.name),
     sent7d: sent.count ?? 0,
+    enabled: await lineEnabledFor(c.workspaceId),
+    token: lineTokenSet(),
     scheduleRanAt: cron?.last_used_at ?? null,
     failed: failed.data ?? [],
   });

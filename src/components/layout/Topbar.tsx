@@ -58,7 +58,7 @@ export function Topbar({
         <QuickNoteButton />
         <NotificationBell />
         <Link
-          href="/profile"
+          href="/v2/me"
           className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-brand-100 text-sm font-semibold text-brand-700"
           title={displayName}
         >

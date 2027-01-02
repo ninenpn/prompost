@@ -55,7 +55,7 @@ export default function TrashPage() {
     <>
       <Topbar title="ตั้งค่า" subtitle="ถังขยะ — กู้คืนรายการที่ลบไปได้" />
       <SettingsTabs />
-      <div className="flex-1 space-y-3 p-4 sm:p-6">
+      <div className="mx-auto w-full max-w-3xl flex-1 space-y-3 p-4 sm:p-6">
         {loading ? (
           <LoadingView />
         ) : notes.length === 0 ? (

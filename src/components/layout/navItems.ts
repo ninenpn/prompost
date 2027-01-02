@@ -39,7 +39,7 @@ export const LEGACY_ITEMS: NavItem[] = [
   { href: "/accounting", label: "บัญชี", icon: Wallet, permission: "accounting" },
   { href: "/reports", label: "รายงาน", icon: BarChart3, permission: "financialTotals" },
   { href: "/v2/progress", label: "Progress Tracking", icon: Target, ownerOnly: true },
-  { href: "/settings/staff", label: "ตั้งค่า / พนักงาน", icon: Settings, ownerOnly: true },
+  { href: "/v2/menu", label: "ตั้งค่า", icon: Settings },
 ];
 
 export const allowed = (item: NavItem, auth: { role: string; permissions: Permissions }) =>

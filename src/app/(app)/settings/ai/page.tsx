@@ -67,7 +67,7 @@ export default function AiSettingsPage() {
     <>
       <Topbar title="ตั้งค่า" subtitle="กฎการเขียนของ AI" />
       <SettingsTabs />
-      <div className="flex-1 space-y-4 p-4 sm:p-6">
+      <div className="mx-auto w-full max-w-3xl flex-1 space-y-4 p-4 sm:p-6">
         {loading && <LoadingView />}
         {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
         {!loading && !error && playbooks.length === 0 && (

@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { href: "/settings/staff", label: "พนักงาน" },
   { href: "/settings/staff-docs", label: "เอกสารพนักงาน" },
-  { href: "/hr", label: "ข้อมูล / วันลาของฉัน" },
+  { href: "/settings/line", label: "LINE" },
   { href: "/settings/options", label: "ประเภท & สีงาน" },
   { href: "/settings/ai", label: "AI" },
   { href: "/settings/trash", label: "ถังขยะ" },

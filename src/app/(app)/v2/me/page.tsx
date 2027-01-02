@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/ui/Link";
 import { useRouter } from "next/navigation";
-import { Camera, ChevronRight, Film, LogOut, Menu, Pencil, Users, X } from "lucide-react";
+import { Camera, ChevronRight, Film, LogOut, Menu, Pencil, Settings, Users, X } from "lucide-react";
 import { LoadingView } from "@/components/ui/LoadingView";
 import { ClientTile } from "@/components/v2/AppGrid";
 import { useAuth } from "@/lib/auth/AuthContext";
@@ -12,9 +12,6 @@ import type { Client, Staff, Task } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DriveGrid } from "@/components/portal/DriveGrid";
 import { GoalCard } from "@/components/my/GoalCard";
-import { LineConnect } from "@/components/line/LineConnect";
-import { MyInfoCard } from "@/components/staff/MyInfoCard";
-import { GoogleLink } from "@/components/auth/GoogleLink";
 
 const MAX = 256;
 function resizeToDataUrl(file: File): Promise<string> {
@@ -108,7 +105,7 @@ export default function V2MePage() {
   if (loading) return <LoadingView />;
 
   return (
-    <div className="flex-1 pb-6">
+    <div className="mx-auto w-full max-w-2xl flex-1 pb-6">
       {/* header: name + ☰ */}
       <div className="flex items-center justify-between px-4 pb-2 pt-4 sm:px-6">
         <h1 className="truncate text-lg font-semibold text-gray-900">{me?.name ?? "โปรไฟล์"}</h1>
@@ -145,11 +142,15 @@ export default function V2MePage() {
         </div>
       </div>
       <div className="px-4 pt-3 sm:px-6">
-        <div className="mb-3 space-y-3 empty:hidden"><LineConnect /><MyInfoCard /><GoogleLink /></div>
         <p className="text-sm text-gray-600">{me?.position || " "}</p>
-        <Link href="/profile" className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-gray-100 py-2 text-sm font-medium text-gray-800 hover:bg-gray-200">
-          <Pencil size={14} /> แก้ไขโปรไฟล์
-        </Link>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Link href="/profile" className="flex items-center justify-center gap-1.5 rounded-lg bg-gray-100 py-2 text-sm font-medium text-gray-800 hover:bg-gray-200">
+            <Pencil size={14} /> แก้ไขโปรไฟล์
+          </Link>
+          <Link href="/v2/menu" className="flex items-center justify-center gap-1.5 rounded-lg bg-gray-100 py-2 text-sm font-medium text-gray-800 hover:bg-gray-200">
+            <Settings size={14} /> ตั้งค่า
+          </Link>
+        </div>
         {myRevisions.length > 0 && (
           <div className="mt-3 overflow-hidden rounded-2xl border border-rose-200 bg-white">
             <p className="bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700">ลูกค้าสั่งแก้ที่คุณรับผิดชอบ ({myRevisions.length})</p>

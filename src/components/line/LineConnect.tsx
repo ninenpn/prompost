@@ -6,7 +6,7 @@ import { LinkCodeBox, lineApi } from "./shared";
 
 // "Connect my LINE" on a person's own page. Hidden while LINE isn't switched on.
 export function LineConnect() {
-  const [state, setState] = useState<{ available: boolean; linkedAt: string | null } | null>(null);
+  const [state, setState] = useState<{ available: boolean; linkedAt: string | null; enabled?: boolean; token?: boolean } | null>(null);
   const [code, setCode] = useState<{ code: string; url: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -19,7 +19,17 @@ export function LineConnect() {
     return () => clearInterval(t);
   }, [code]);
 
-  if (!state?.available) return null;
+  if (!state) return null;
+  if (!state.available)
+    return (
+      <div className="flex items-center gap-2.5 rounded-2xl border border-gray-100 bg-gray-50 p-3">
+        <MessageCircle size={20} className="shrink-0 text-gray-300" />
+        <div>
+          <p className="text-sm font-semibold text-gray-500">แจ้งเตือนทาง LINE ยังไม่เปิดใช้</p>
+          <p className="text-xs text-gray-400">{state.enabled === false ? "ผู้ดูแลระบบยังไม่ได้เปิด LINE ให้ Workspace นี้" : "ระบบยังตั้งค่า LINE ไม่ครบ"}</p>
+        </div>
+      </div>
+    );
 
   async function run(fn: () => Promise<void>) {
     setBusy(true);

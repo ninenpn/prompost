@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
     res.cookies.set(FLOW_COOKIE, "", { path: "/api/auth/google", maxAge: 0 });
     return res;
   };
-  const fail = (why: string) => back(flow?.mode === "link" ? `/v2/me?google=${why}` : `/login?google=${why}`);
+  const fail = (why: string) => back(flow?.mode === "link" ? `/v2/menu?google=${why}` : `/login?google=${why}`);
   const code = q.get("code");
   if (!googleReady() || !flow || !code || q.get("state") !== flow.state) return fail("failed");
 
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
       const { data: other } = await db.from("account_google").select("account_id").eq("google_sub", who.sub).maybeSingle();
       if (other && other.account_id !== accountId) return fail("taken");
       const { error } = await db.from("account_google").upsert({ account_id: accountId, google_sub: who.sub, email: who.email, linked_at: new Date().toISOString() }, { onConflict: "account_id" });
-      return error ? fail("failed") : back("/v2/me?google=linked");
+      return error ? fail("failed") : back("/v2/menu?google=linked");
     }
     const { data: row } = await db.from("account_google").select("account_id").eq("google_sub", who.sub).maybeSingle();
     if (!row) return fail("unlinked");

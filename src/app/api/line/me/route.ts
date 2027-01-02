@@ -11,7 +11,8 @@ export async function GET(request: NextRequest) {
   const me = await requireMe(request);
   if (me instanceof NextResponse) return me;
   const { data } = await workspaceDb(me.workspaceId).from("line_links").select("linked_at").eq("staff_id", me.staffId).eq("active", true).maybeSingle();
-  return NextResponse.json({ available: lineTokenSet() && (await lineEnabledFor(me.workspaceId)), linkedAt: data?.linked_at ?? null });
+  const enabled = await lineEnabledFor(me.workspaceId);
+  return NextResponse.json({ available: lineTokenSet() && enabled, enabled, token: lineTokenSet(), linkedAt: data?.linked_at ?? null });
 }
 
 export async function POST(request: NextRequest) {

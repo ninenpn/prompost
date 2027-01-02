@@ -2,60 +2,102 @@
 
 import Link from "@/components/ui/Link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, LogOut, Settings, Target } from "lucide-react";
+import { Bell, CalendarOff, ChevronRight, FileCheck2, LogOut, MessageCircle, Palette, ServerCog, Sparkles, Trash2, UserCog, Users, type LucideIcon } from "lucide-react";
 import { Topbar } from "@/components/layout/Topbar";
 import { LEGACY_ITEMS, allowed } from "@/components/layout/navItems";
 import { ChangePasswordCard } from "@/components/my/ChangePasswordCard";
 import { GoalCard } from "@/components/my/GoalCard";
 import { ReviewBadgeCard } from "@/components/my/ReviewBadgeCard";
+import { LineConnect } from "@/components/line/LineConnect";
+import { MyInfoCard } from "@/components/staff/MyInfoCard";
+import { GoogleLink } from "@/components/auth/GoogleLink";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { useFreshApplications } from "@/components/layout/useJobsBadge";
 
-// เมนูเพิ่มเติม (top right): everything you set up lives here — your goal, password, notification
-// choice, workspace settings, the old menu and logging out. The profile only shows a preview.
-export default function V2MenuPage() {
+type Row = { href: string; label: string; hint?: string; icon: LucideIcon };
+
+const BUSINESS: Row[] = [
+  { href: "/settings/staff", label: "พนักงานและสิทธิ์", hint: "รายชื่อ เงินเดือน วันลา สาขา ทีม ตำแหน่ง", icon: Users },
+  { href: "/settings/staff-docs", label: "เอกสารพนักงาน", hint: "ตรวจข้อมูลและเอกสารยืนยันตัวตน", icon: FileCheck2 },
+  { href: "/settings/line", label: "แจ้งเตือน LINE", hint: "สถานะการเชื่อมต่อ กลุ่มทีม สรุปประจำวัน", icon: MessageCircle },
+  { href: "/settings/options", label: "ประเภทและสีงาน", icon: Palette },
+  { href: "/settings/ai", label: "AI", hint: "กฎการเขียนสคริปต์", icon: Sparkles },
+  { href: "/settings/trash", label: "ถังขยะ", icon: Trash2 },
+  { href: "/settings/system", label: "ระบบ", hint: "ความพร้อมของฐานข้อมูล", icon: ServerCog },
+];
+
+function Rows({ rows }: { rows: Row[] }) {
+  return (
+    <div className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-card">
+      {rows.map((r) => (
+        <Link key={r.href} href={r.href} className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50">
+          <r.icon size={18} className="shrink-0 text-brand-500" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium text-gray-800">{r.label}</span>
+            {r.hint && <span className="block truncate text-xs text-gray-400">{r.hint}</span>}
+          </span>
+          <ChevronRight size={16} className="shrink-0 text-gray-300" />
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+const Heading = ({ children }: { children: React.ReactNode }) => <h2 className="px-1 pt-2 text-xs font-semibold text-gray-500">{children}</h2>;
+
+// ตั้งค่า: one place for everyone — my account, my notifications, and (owner) the business.
+export default function SettingsHomePage() {
   const auth = useAuth();
   const router = useRouter();
-  const items = LEGACY_ITEMS.filter((i) => allowed(i, auth));
+  const legacy = LEGACY_ITEMS.filter((i) => allowed(i, auth) && !["/v2/menu", "/hr", "/v2/progress"].includes(i.href));
   const jobCount = useFreshApplications().length;
   return (
     <>
-      <Topbar title="เมนูเพิ่มเติม" subtitle="ตั้งค่า" back="/v2/me" />
+      <Topbar title="ตั้งค่า" back="/v2/me" />
       <div className="mx-auto w-full max-w-xl flex-1 space-y-3 p-4 pb-24 sm:p-6">
+        <Heading>บัญชีของฉัน</Heading>
+        <Rows
+          rows={[
+            { href: "/profile", label: "โปรไฟล์และบัญชีธนาคาร", hint: "ชื่อ รูป บัญชีรับเงิน", icon: UserCog },
+            { href: "/hr", label: "วันลาและข้อมูลของฉัน", icon: CalendarOff },
+          ]}
+        />
+        <MyInfoCard />
+        <GoogleLink />
+        <ChangePasswordCard />
+
+        <Heading><span className="inline-flex items-center gap-1"><Bell size={12} /> การแจ้งเตือนและเป้าหมาย</span></Heading>
+        <LineConnect />
+        <ReviewBadgeCard />
+        <GoalCard />
         {auth.role === "owner" && (
-          <Link href="/settings/staff" className="flex items-center gap-3 rounded-2xl border border-gray-100 bg-white px-4 py-3.5 shadow-card">
-            <Settings size={20} className="text-brand-500" />
-            <span className="flex-1 text-sm font-semibold text-gray-800">ตั้งค่า Workspace · พนักงาน · ระบบ</span>
-            <ChevronRight size={16} className="text-gray-300" />
+          <Link href="/v2/progress" className="flex items-center justify-center gap-1 text-xs font-medium text-brand-600">
+            Progress Tracking ของทั้งทีม · ตั้งเป้าให้พนักงาน <ChevronRight size={14} />
           </Link>
         )}
-        <section className="space-y-2">
-          <h2 className="flex items-center gap-1.5 px-1 text-xs font-semibold text-gray-500"><Target size={13} /> เป้าหมายของฉัน</h2>
-          <GoalCard />
-          {auth.role === "owner" && (
-            <Link href="/v2/progress" className="flex items-center justify-center gap-1 text-xs font-medium text-brand-600">
-              Progress Tracking ของทั้งทีม · ตั้งเป้าให้พนักงาน <ChevronRight size={14} />
-            </Link>
-          )}
-        </section>
-        <ReviewBadgeCard />
-        <ChangePasswordCard />
-        <section className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-card">
-          <h2 className="border-b border-gray-100 px-4 py-2.5 text-xs font-semibold text-gray-500">เมนูเดิม</h2>
-          <div className="divide-y divide-gray-100">
-            {items.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link key={item.href} href={item.href} className="flex items-center gap-3 px-4 py-3 text-sm text-gray-700">
-                  <Icon size={18} className="text-gray-400" />
-                  <span className="flex-1">{item.label}</span>
-                  {item.href === "/recruit" && jobCount > 0 && <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">ใหม่ {jobCount}</span>}
-                  <ChevronRight size={16} className="text-gray-300" />
-                </Link>
-              );
-            })}
+
+        {auth.role === "owner" && (
+          <>
+            <Heading>กิจการ (เจ้าของ)</Heading>
+            <Rows rows={BUSINESS} />
+          </>
+        )}
+
+        {/* on a computer these are already in the side menu */}
+        <div className="space-y-3 md:hidden">
+          <Heading>เมนูอื่น</Heading>
+          <div className="divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-card">
+            {legacy.map((item) => (
+              <Link key={item.href} href={item.href} className="flex items-center gap-3 px-4 py-3 text-sm text-gray-700">
+                <item.icon size={18} className="text-gray-400" />
+                <span className="flex-1">{item.label}</span>
+                {item.href === "/recruit" && jobCount > 0 && <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">ใหม่ {jobCount}</span>}
+                <ChevronRight size={16} className="text-gray-300" />
+              </Link>
+            ))}
           </div>
-        </section>
+        </div>
+
         <button
           onClick={async () => {
             await fetch("/api/auth/logout", { method: "POST" });
