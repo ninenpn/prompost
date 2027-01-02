@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { ListChecks, Search } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ListChecks, Plus, Search } from "lucide-react";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { Topbar } from "@/components/layout/Topbar";
 import { LoadingView } from "@/components/ui/LoadingView";
 import { AppGrid, ClientTile } from "@/components/v2/AppGrid";
 import { BranchSelect, ClientStatusFilter, inBranch, type StatusChoice } from "@/components/clients/ClientStatusFilter";
+import { ClientModal, type ClientFormValues } from "@/components/clients/ClientModal";
 import { ClientGroupSheet } from "@/components/clients/ClientGroupSheet";
-import { listBranches, listClientLogos, listClientPackages, listClients, listPackages, listTaskStageRows } from "@/lib/supabase/queries";
+import { assignPackageToClient, createClientRow, listBranches, listClientLogos, listClientPackages, listClients, listPackages, listTaskStageRows } from "@/lib/supabase/queries";
 import { statusByClient, type ClientStatus } from "@/lib/clientStatus";
 import { fetchBadge } from "@/components/layout/useReviewBadge";
 import { clientReasons, reasonText, type BadgeData, type ClientReasons } from "@/lib/reviewBadge";
@@ -43,6 +45,27 @@ export default function V2ClientsPage() {
   const [status, setStatus] = useState<StatusChoice>("active");
   const [work, setWork] = useState<{ stages: { clientId: string; type: string }[]; rounds: ClientPackage[]; packages: Package[] } | null>(null);
   const [sorting, setSorting] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const saving = useRef(false); // a second tap on บันทึก must not add the client twice
+  const router = useRouter();
+
+  async function addClient(values: ClientFormValues, packageId?: string) {
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      const created = await createClientRow(values);
+      // the client exists from here on: a package that fails is added on its page, not by saving again
+      if (packageId) await assignPackageToClient(created.id, packageId).catch((err) => {
+        console.error(err);
+        window.alert("เพิ่มลูกค้าแล้ว แต่ผูกแพ็คเกจไม่สำเร็จ เพิ่มแพ็คเกจได้ในหน้าลูกค้า");
+      });
+      router.push(`/v2/clients/${created.id}`);
+    } catch (err) {
+      console.error(err);
+      window.alert("เพิ่มลูกค้าไม่สำเร็จ ลองใหม่อีกครั้ง");
+      saving.current = false;
+    }
+  }
 
   useEffect(() => {
     Promise.all([
@@ -100,7 +123,8 @@ export default function V2ClientsPage() {
     <>
       <Topbar title="ลูกค้า" subtitle={loading ? "" : running === null ? `${clients.length} ราย` : `กำลังทำ ${running} · รวม ${clients.filter((c) => !c.category).length} ราย`} />
       <div className="flex-1 space-y-4 p-4 sm:p-6">
-        <label className="relative block">
+        <div className="flex items-center gap-2">
+        <label className="relative block min-w-0 flex-1">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             value={query}
@@ -109,6 +133,11 @@ export default function V2ClientsPage() {
             className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-300"
           />
         </label>
+        <button onClick={() => setCreating(true)} disabled={loading} className="flex shrink-0 items-center gap-1.5 rounded-xl bg-brand-500 px-3.5 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-40">
+          <Plus size={16} />
+          เพิ่มลูกค้า
+        </button>
+        </div>
         <div className="grid max-w-xs grid-cols-2 gap-1 rounded-lg bg-gray-100 p-0.5 text-xs font-medium">
           {([["all", `All (${clients.length})`], ["me", `Me (${clients.filter((c) => c.managerId === auth.staffId).length})`]] as const).map(([k, label]) => (
             <button key={k} onClick={() => pickScope(k)} className={`rounded-md py-1.5 ${scope === k ? "bg-white text-brand-700 shadow-sm" : "text-gray-500"}`}>
@@ -148,6 +177,7 @@ export default function V2ClientsPage() {
         )}
         {!loading && shown.length === 0 && <p className="py-10 text-center text-sm text-gray-400">{scope === "me" && !query ? "ยังไม่มีลูกค้าที่คุณดูแล (ตั้งผู้ดูแลได้ที่หน้าลูกค้า)" : query || status === "all" ? "ไม่พบลูกค้า" : "ไม่มีลูกค้าในสถานะนี้"}</p>}
       </div>
+      {creating && <ClientModal packages={work?.packages ?? []} branches={auth.branchId ? [] : branches} onClose={() => setCreating(false)} onSave={addClient} />}
       {sorting && statuses && (
         <ClientGroupSheet
           clients={clients.filter((c) => !c.category)}
