@@ -254,22 +254,24 @@ type StaffRow = {
   phone: string | null;
   email: string | null;
   hire_date: string | null;
-  base_salary: number;
+  base_salary?: number;
   avatar_color: string;
   role: Staff["role"];
   can_view_accounting: boolean;
   permissions: Record<string, boolean> | null;
   photo_url: string | null;
-  bank_name: string | null;
-  bank_account_no: string | null;
-  bank_account_name: string | null;
+  bank_name?: string | null;
+  bank_account_no?: string | null;
+  bank_account_name?: string | null;
   team_id: string | null;
   position_id: string | null;
   branch_id: string | null;
 };
 
 const STAFF_COLUMNS =
-  "id, name, position, phone, email, hire_date, base_salary, avatar_color, role, can_view_accounting, permissions, photo_url, bank_name, bank_account_no, bank_account_name, team_id, position_id, branch_id";
+  "id, name, position, phone, email, hire_date, avatar_color, role, can_view_accounting, permissions, photo_url, team_id, position_id, branch_id";
+// refused by the server unless you are the owner, have the payroll permission, or ask for yourself
+const STAFF_PAY_COLUMNS: string = `${STAFF_COLUMNS}, base_salary, bank_name, bank_account_no, bank_account_name`;
 
 const fromStaffRow = (r: StaffRow): Staff => ({
   id: r.id,
@@ -291,8 +293,13 @@ const fromStaffRow = (r: StaffRow): Staff => ({
   branchId: r.branch_id ?? undefined,
 });
 
+// Everyone's name, position, photo … without salary or bank details.
 export async function listStaff(): Promise<Staff[]> {
-  return cachedFetch("staff", async () => {
+  // the offline copy used to hold everyone's salary and bank account: remove it from this device
+  try {
+    localStorage.removeItem("prompost:cache:staff");
+  } catch {}
+  return cachedFetch("staff-list", async () => {
     const { data, error } = await supabase()
       .from("staff")
       .select(STAFF_COLUMNS)
@@ -301,6 +308,20 @@ export async function listStaff(): Promise<Staff[]> {
     if (error) throw error;
     return (data as StaffRow[]).map(fromStaffRow);
   });
+}
+
+// With salary and bank details, for the payroll screens. Never kept on the device.
+export async function listStaffWithPay(): Promise<Staff[]> {
+  const { data, error } = await supabase().from("staff").select(STAFF_PAY_COLUMNS).eq("is_active", true).order("created_at", { ascending: true });
+  if (error) throw error;
+  return (data as unknown as StaffRow[]).map(fromStaffRow);
+}
+
+// Your own record, salary and bank details included.
+export async function getOwnStaff(id: string): Promise<Staff | null> {
+  const { data, error } = await supabase().from("staff").select(STAFF_PAY_COLUMNS).eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data ? fromStaffRow(data as unknown as StaffRow) : null;
 }
 
 // Login (username / password) is set separately through /api/staff/accounts.
@@ -313,7 +334,7 @@ export async function createStaffRow(values: Omit<Staff, "id">): Promise<Staff> 
       phone: values.phone,
       email: values.email,
       hire_date: values.hireDate || null,
-      base_salary: values.baseSalary,
+      base_salary: values.baseSalary ?? 0,
       avatar_color: values.avatarColor,
       role: values.role,
       can_view_accounting: values.permissions.accounting,
@@ -322,10 +343,10 @@ export async function createStaffRow(values: Omit<Staff, "id">): Promise<Staff> 
       position_id: values.positionId ?? null,
       branch_id: values.branchId ?? null,
     })
-    .select(STAFF_COLUMNS)
+    .select(STAFF_PAY_COLUMNS)
     .single();
   if (error) throw error;
-  return fromStaffRow(data as StaffRow);
+  return fromStaffRow(data as unknown as StaffRow);
 }
 
 export async function updateStaffRow(id: string, values: Omit<Staff, "id">): Promise<void> {
@@ -335,7 +356,7 @@ export async function updateStaffRow(id: string, values: Omit<Staff, "id">): Pro
     phone: values.phone,
     email: values.email,
     hire_date: values.hireDate || null,
-    base_salary: values.baseSalary,
+    ...(values.baseSalary !== undefined ? { base_salary: values.baseSalary } : {}),
     avatar_color: values.avatarColor,
     role: values.role,
     can_view_accounting: values.permissions.accounting,
@@ -423,9 +444,10 @@ export async function updateOwnProfile(
     .update({
       name: values.name,
       photo_url: values.photoUrl,
-      bank_name: values.bankName ?? null,
-      bank_account_no: values.bankAccountNo ?? null,
-      bank_account_name: values.bankAccountName ?? null,
+      // left out (changing only the photo) = keep the bank details as they are
+      ...(values.bankName !== undefined ? { bank_name: values.bankName } : {}),
+      ...(values.bankAccountNo !== undefined ? { bank_account_no: values.bankAccountNo } : {}),
+      ...(values.bankAccountName !== undefined ? { bank_account_name: values.bankAccountName } : {}),
     })
     .eq("id", id);
   if (error) throw error;
@@ -443,11 +465,11 @@ export async function deleteStaffRow(id: string): Promise<void> {
 export async function listInactiveStaff(): Promise<Staff[]> {
   const { data, error } = await supabase()
     .from("staff")
-    .select(STAFF_COLUMNS)
+    .select(STAFF_PAY_COLUMNS)
     .eq("is_active", false)
     .order("created_at", { ascending: true });
   if (error) throw error;
-  return (data as StaffRow[]).map(fromStaffRow);
+  return (data as unknown as StaffRow[]).map(fromStaffRow);
 }
 
 export async function reactivateStaffRow(id: string): Promise<void> {
@@ -824,8 +846,11 @@ export async function listPayrollEntries(periodMonth: string): Promise<PayrollEn
 // call once per HR page load before listPayrollEntries().
 export async function ensurePayrollEntriesForMonth(
   periodMonth: string,
-  staff: Staff[],
+  everyone: Staff[],
 ): Promise<void> {
+  // someone loaded without their salary must never get a payroll row (or an update) of 0
+  const staff = everyone.filter((s) => s.baseSalary !== undefined);
+  if (!staff.length) return;
   const rows = staff.map((s) => ({
     staff_id: s.id,
     period_month: periodMonth,

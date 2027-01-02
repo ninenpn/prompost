@@ -6,9 +6,8 @@ import { Camera } from "lucide-react";
 import { Topbar } from "@/components/layout/Topbar";
 import { LoadingView } from "@/components/ui/LoadingView";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { listStaff, updateOwnProfile } from "@/lib/supabase/queries";
+import { getOwnStaff, updateOwnProfile } from "@/lib/supabase/queries";
 import { THAI_BANKS } from "@/lib/thaiBanks";
-import type { Staff } from "@/lib/types";
 
 const MAX_DIMENSION = 256;
 
@@ -48,8 +47,7 @@ export default function ProfilePage() {
   const [bankAccountName, setBankAccountName] = useState("");
 
   useEffect(() => {
-    listStaff().then((staffRows) => {
-      const me = staffRows.find((s: Staff) => s.id === auth.staffId);
+    getOwnStaff(auth.staffId).then((me) => {
       if (me) {
         setName(me.name);
         setPhoto(me.photoUrl ?? null);

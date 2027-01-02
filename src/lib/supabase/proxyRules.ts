@@ -7,7 +7,7 @@
 // staff member's DevTools and the whole database, so they are deliberately
 // conservative: unknown tables and RPCs are refused.
 
-import { applyBranch } from "../branchRules.ts";
+import { applyBranch, embeddedTables } from "../branchRules.ts";
 
 export type ProxyAccess = {
   staffId: string;
@@ -82,6 +82,49 @@ const FINANCIAL_TABLES = new Set([
 ]);
 
 const SELF_EDITABLE_STAFF_COLUMNS = new Set(["name", "photo_url", "bank_name", "bank_account_no", "bank_account_name"]);
+
+// What someone earns and where it is paid is for the owner, people with the payroll permission, and
+// the person themselves (a query pinned to their own id).
+//
+// This is a list of what may be named, not of what may not: the database also accepts the name of a
+// function where a column goes (`select=row_to_json` returns the whole row), and filters and sorting
+// can be used to guess a hidden value.
+const STAFF_PAY_COLUMNS = ["base_salary", "bank_name", "bank_account_no", "bank_account_name"];
+const STAFF_OPEN_COLUMNS = [
+  "id", "name", "position", "phone", "email", "hire_date", "avatar_color", "role", "can_view_accounting", "permissions",
+  "photo_url", "team_id", "position_id", "branch_id", "is_active", "created_at", "workspace_id",
+];
+const QUERY_OPTIONS = new Set(["limit", "offset", "columns", "on_conflict"]);
+
+function staffReadDenied(table: string, method: string, params: URLSearchParams, access: ProxyAccess): string | null {
+  const select = params.getAll("select").join(",");
+  const isOwner = access.role === "owner";
+  // a related table could be staff under another name, so only the two the app asks for
+  if (!isOwner && embeddedTables(select).some((t) => t !== "clients" && t !== "packages")) return "this related data is not available here";
+  if (table !== "staff") return null;
+
+  const own = params.getAll("id").length === 1 && params.get("id") === `eq.${access.staffId}`;
+  const seesPay = isOwner || access.permissions.othersPayroll || own;
+  const allowed = new Set(seesPay ? [...STAFF_OPEN_COLUMNS, ...STAFF_PAY_COLUMNS] : STAFF_OPEN_COLUMNS);
+  const refused = "salary and bank details are private";
+
+  for (const [key, value] of params.entries()) {
+    if (key === "select" || QUERY_OPTIONS.has(key)) continue;
+    if (key === "order") {
+      if (value.split(",").some((c) => !allowed.has(c.trim().split(".")[0]))) return refused;
+    } else if (!allowed.has(key)) return refused; // includes and=/or=, which the app doesn't use here
+  }
+
+  const columns = select.replace(/[a-z0-9_:!]+\([^()]*\)/gi, "").split(",").map((c) => c.trim()).filter(Boolean); // the owner's related tables set aside
+  const reads = method === "GET" || method === "HEAD";
+  if (!select.trim()) return reads && !seesPay ? "name the columns you need" : null;
+  for (const c of columns) {
+    if (c === "*" && isOwner) continue;
+    if (!allowed.has(c.replace(/^[^:]+:(?!:)/, "").replace(/::\w+$/, ""))) return refused;
+  }
+  return null;
+}
+
 const RPCS = new Set(["next_doc_no"]);
 
 function bodyRows(body: unknown): Record<string, unknown>[] {
@@ -196,6 +239,9 @@ function authorizeCore(input: {
   let search = input.search;
   const params = new URLSearchParams(search);
 
+  const pay = staffReadDenied(table, method, params, access);
+  if (pay) return deny(403, pay);
+
   // login secrets never pass through here: logins live in the server-only accounts table
   // (set via /api/staff/accounts), and the old pin_hash / account link can't be read or written
   if (table === "staff" && /pin_hash|account_id/i.test(search)) return deny(403, "login fields are not available here");
@@ -223,6 +269,8 @@ function authorizeCore(input: {
     } else if (method === "POST") {
       for (const row of bodyRows(input.body)) {
         if (row.staff_id !== access.staffId) return deny(403, "payroll rows are owner-only");
+        // the page only opens this month's row; bonus, deductions and "paid" are the owner's
+        for (const key of Object.keys(row)) if (!["staff_id", "period_month", "base_salary"].includes(key)) return deny(403, `column "${key}" is owner-only`);
       }
     } else {
       return deny(403, "payroll is owner-only");

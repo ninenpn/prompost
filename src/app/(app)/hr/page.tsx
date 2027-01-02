@@ -16,7 +16,9 @@ import {
   ensurePayrollEntriesForMonth,
   listLeaveRequests,
   listPayrollEntries,
+  getOwnStaff,
   listStaff,
+  listStaffWithPay,
   listTaskAssignments,
 } from "@/lib/supabase/queries";
 import type { LeaveRequest, LeaveStatus, PayrollEntry, Staff, Task } from "@/lib/types";
@@ -59,8 +61,7 @@ export default function MyStaffPage() {
   useEffect(() => {
     async function load() {
       try {
-        const staffRows = await listStaff();
-        const self = staffRows.find((s) => s.id === auth.staffId) ?? null;
+        const [staffRows, self] = await Promise.all([auth.permissions.othersPayroll ? listStaffWithPay() : listStaff(), getOwnStaff(auth.staffId)]);
         setMe(self);
         if (auth.permissions.staffList || auth.permissions.othersPayroll) {
           setTeam(staffRows);
@@ -147,7 +148,7 @@ export default function MyStaffPage() {
               </div>
               <div>
                 <p className="text-xs text-gray-400">เงินเดือนพื้นฐาน</p>
-                <p className="text-gray-700">฿{currency(me.baseSalary)}</p>
+                <p className="text-gray-700">฿{currency(me.baseSalary ?? 0)}</p>
               </div>
             </div>
           </Card>

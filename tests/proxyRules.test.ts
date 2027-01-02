@@ -306,3 +306,47 @@ test("an overwriting upsert is an update: owner only, except where it can't exce
   assert.equal(run2(owner, "POST", "rest/v1/task_settings", "", { id: true }, merge).ok, true);
   assert.equal(run2(staff, "POST", "rest/v1/payroll_entries", "", [{ staff_id: "staff-1" }], { prefer: "resolution=ignore-duplicates" }).ok, true);
 });
+
+test("salary and bank details: only the owner, the payroll permission, or your own record", () => {
+  const payroll: ProxyAccess = { ...staff, permissions: { ...staff.permissions, othersPayroll: true } };
+  const get = (who: ProxyAccess, q: string, table = "staff") => run(who, "GET", `rest/v1/${table}`, q).ok;
+  const full = "?select=id,name,base_salary,bank_name,bank_account_no,bank_account_name";
+  assert.equal(get(owner, full), true);
+  assert.equal(get(payroll, full), true);
+  assert.equal(get(staff, `${full}&id=eq.staff-1`), true);
+  assert.equal(get(staff, "?select=id,name,position,photo_url&is_active=eq.true&order=created_at.asc"), true);
+  for (const q of [
+    full,
+    `${full}&id=eq.owner-1`,
+    `${full}&id=eq.staff-1&id=eq.owner-1`,
+    `${full}&id=in.(staff-1,owner-1)`,
+    "",
+    "?select=*",
+    "?select=id,x:base_salary",
+    "?select=id,base_salary::text",
+    "?select=id,%22base_salary%22",
+    "?select=id,base_salary.sum()",
+    "?select=id,row_to_json",
+    "?select=id,x:to_jsonb",
+    "?select=id&base_salary=gt.30000",
+    "?select=id&row_to_json=like.*1*",
+    "?select=id&order=base_salary.desc",
+    "?select=id&or=(base_salary.gt.30000,id.is.null)",
+    "?select=id&not.and=(base_salary.gt.30000)",
+  ]) assert.equal(get(staff, q), false, q);
+  // not through another table either, whatever the relation is called
+  for (const q of ["?select=id,staff(base_salary)", "?select=id,assignee_id(*)", "?select=id,x:staff!fk(row_to_json)", "?select=id,%22staff%22(base_salary)", "?select=id,...staff(base_salary)", "?select=id,clients(name,staff(base_salary))", "?select=id,clients:assignee_id(base_salary)"]) assert.equal(get(staff, q, "tasks"), false, q);
+  assert.equal(get(staff, "?select=id,note,clients ( name )", "client_notes"), true);
+  // the whole-row trick would also show login fields: closed to everyone
+  assert.equal(get(owner, "?select=id,row_to_json"), false);
+  assert.equal(get(payroll, "?select=id,to_json"), false);
+  // changing something and asking for it back follows the same rule
+  assert.equal(run(staff, "PATCH", "rest/v1/staff", "?id=eq.staff-1", { bank_account_no: "1" }).ok, true);
+});
+
+test("staff can open their own payroll row but not fill in bonus or paid", () => {
+  const row = { staff_id: "staff-1", period_month: "2026-10-01", base_salary: 1 };
+  assert.equal(run(staff, "POST", "rest/v1/payroll_entries", "", [row]).ok, true);
+  assert.equal(run(staff, "POST", "rest/v1/payroll_entries", "", [{ ...row, bonus: 5 }]).ok, false);
+  assert.equal(run(staff, "POST", "rest/v1/payroll_entries", "", [{ ...row, paid_at: "2026-10-01" }]).ok, false);
+});

@@ -50,7 +50,7 @@ export interface Staff {
   phone?: string;
   email?: string;
   hireDate?: string; // ISO date
-  baseSalary: number;
+  baseSalary?: number; // pay details are loaded only by listStaffWithPay / getOwnStaff
   role: StaffRole;
   permissions: Permissions;
   branchId?: string; // sees only this branch's clients; empty = every branch

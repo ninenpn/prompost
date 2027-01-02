@@ -38,7 +38,7 @@ import {
   listInactiveStaff,
   listLeaveRequests,
   listPayrollEntries,
-  listStaff,
+  listStaffWithPay,
   listTeams,
   permanentlyDeleteStaffRow,
   reactivateStaffRow,
@@ -124,7 +124,7 @@ export default function StaffSettingsPage() {
     listClients().then((c) => setClientBranches(c.map((x) => x.branchId))).catch(console.error);
     async function load() {
       const [staffRows, inactiveRows, leaveRows, teamRows, positionRows] = await Promise.all([
-        listStaff(),
+        listStaffWithPay(),
         listInactiveStaff(),
         listLeaveRequests(),
         listTeams().catch(() => [] as Team[]), // table missing until migration 0031 runs

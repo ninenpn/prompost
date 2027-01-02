@@ -42,7 +42,9 @@ import {
   listContracts,
   listPackages,
   listStaff,
+  listStaffWithPay,
 } from "@/lib/supabase/queries";
+import { useAuth } from "@/lib/auth/AuthContext";
 import { CreateContractModal, type CreateContractValues } from "@/components/contracts/CreateContractModal";
 import { KIND_LABEL } from "@/lib/contractTemplate";
 import type { AgencySettings, Client, Contract, Staff, Invoice, Package, Quotation, QuotationStatus, Receipt } from "@/lib/types";
@@ -84,6 +86,7 @@ type Row = {
 };
 
 export default function DocumentsPage() {
+  const auth = useAuth();
   const router = useRouter();
   const [clients, setClients] = useState<Client[]>([]);
   const [quotations, setQuotations] = useState<Quotation[]>([]);
@@ -124,7 +127,8 @@ export default function DocumentsPage() {
       safe("ข้อมูลผู้เสนอราคา", getAgencySettings(), null as AgencySettings | null),
       safe("สัญญา", listContracts(), [] as Contract[]),
       safe("แพ็คเกจ", listPackages(), [] as Package[]),
-      safe("ทีมงาน", listStaff(), [] as Staff[]),
+      // staff contracts (owner only) start from the person's salary
+      safe("ทีมงาน", auth.role === "owner" ? listStaffWithPay() : listStaff(), [] as Staff[]),
     ])
       .then(([c, q, i, r, a, ct, pk, st]) => {
         setStaff(st);
@@ -138,7 +142,7 @@ export default function DocumentsPage() {
         if (failures.length) window.alert(`โหลดบางส่วนไม่สำเร็จ:\n${failures.join("\n")}`);
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [auth.role]);
 
   useEffect(() => {
     setVisible(PAGE_SIZE);

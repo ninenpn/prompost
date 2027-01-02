@@ -25,9 +25,10 @@ export const BRANCH_TABLES = new Set([
 
 const ID = /^[0-9a-f-]{36}$/i;
 
-// Every related table a PostgREST select pulls in: "name(", "alias:name(", "name!hint(".
+// Every related table a PostgREST select pulls in: "name(", "alias:name(", "name!hint(". One entry
+// per "(": whatever isn't written plainly (quoted, spread) comes back as is, so it matches no allowed name.
 export function embeddedTables(select: string): string[] {
-  return [...select.matchAll(/([a-z0-9_]+)(?:![a-z0-9_]+)*\s*\(/gi)].map((m) => m[1].toLowerCase());
+  return [...select.matchAll(/([^,()]*)\(/g)].map((m) => m[1].replace(/^[^:]*:/, "").replace(/![a-z0-9_]+/gi, "").trim().toLowerCase());
 }
 
 export type BranchDecision =

@@ -36,7 +36,7 @@ test("related tables can't be used to look into another branch", () => {
   assert.equal(run(scoped, "GET", "staff", "?select=name,tasks!tasks_assignee_id_fkey(title)").ok, false);
   assert.equal(run(scoped, "GET", "clients", "?select=name,clients(name)").ok, false);
   assert.equal(run(scoped, "GET", "client_notes", "?select=note,clients ( name )").ok, true);
-  assert.equal(run(central, "GET", "packages", "?select=name,client_packages(amount)").ok, true);
+  assert.equal(run(central, "GET", "clients", "?select=name,clients(name)").ok, true);
 });
 
 test("new rows: the client is handed back for checking; new clients get the branch", () => {

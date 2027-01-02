@@ -55,7 +55,7 @@ export const mockPayrollEntries: PayrollEntry[] = mockStaff.map((s, i) => ({
   id: `p${i + 1}`,
   staffId: s.id,
   periodMonth: thisMonthStart,
-  baseSalary: s.baseSalary,
+  baseSalary: s.baseSalary ?? 0,
   bonus: 0,
   deductions: 0,
   paidAt: null,
