@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import Image from "next/image";
@@ -14,6 +14,12 @@ export default function LoginPage() {
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [google, setGoogle] = useState(false);
+  useEffect(() => {
+    fetch("/api/auth/google").then((r) => r.json()).then((d) => setGoogle(Boolean(d.available))).catch(() => {});
+    const result = new URLSearchParams(window.location.search).get("google");
+    if (result) setError(result === "unlinked" ? "บัญชี Google นี้ยังไม่ได้ผูกกับผู้ใช้ — เข้าด้วยชื่อผู้ใช้ก่อน แล้วกด “ผูก Google” ที่หน้าโปรไฟล์" : "เข้าด้วย Google ไม่สำเร็จ ลองใหม่อีกครั้ง");
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -79,6 +85,12 @@ export default function LoginPage() {
         <button type="submit" disabled={submitting || !username.trim() || !password} className="mt-2 rounded-xl bg-brand-500 py-3 text-sm font-semibold text-white disabled:opacity-50">
           {submitting ? "กำลังเข้าสู่ระบบ…" : "เข้าสู่ระบบ"}
         </button>
+        {google && (
+          // eslint-disable-next-line @next/next/no-html-link-for-pages
+          <a href="/api/auth/google/start" className="rounded-xl border border-gray-200 bg-white py-3 text-center text-sm font-semibold text-gray-800">
+            เข้าสู่ระบบด้วย Google
+          </a>
+        )}
         <p className="mt-2 text-center text-xs text-gray-500">
           ยังไม่มีบัญชี? <Link href="/signup" className="font-medium text-brand-600">สมัครใช้งาน</Link>
         </p>

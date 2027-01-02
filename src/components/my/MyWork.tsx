@@ -2,6 +2,7 @@
 
 import { LineConnect } from "@/components/line/LineConnect";
 import { MyInfoCard } from "@/components/staff/MyInfoCard";
+import { GoogleLink } from "@/components/auth/GoogleLink";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -295,6 +296,7 @@ export function MyWork({ name }: { name: string }) {
         <div className="mx-auto max-w-3xl space-y-3 px-4 pt-4 empty:hidden">
           <LineConnect />
           <MyInfoCard />
+          <GoogleLink />
         </div>
       )}
       {view === "list" && contract && contract.target > 0 && (

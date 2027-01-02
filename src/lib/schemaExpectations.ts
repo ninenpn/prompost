@@ -61,4 +61,5 @@ export const SCHEMA_EXPECTATIONS: { table: string; columns: string; migration: s
   { table: "line_outbox", columns: "dedupe_key, stage_key, send_after", migration: "0077" },
   { table: "staff_private", columns: "legal_name, status, consent_at", migration: "0078" },
   { table: "staff_documents", columns: "kind, path", migration: "0078" },
+  { table: "account_google", columns: "google_sub, email", migration: "0079" },
 ];
