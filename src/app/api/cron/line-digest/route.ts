@@ -1,5 +1,5 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { cronAuthorized } from "@/lib/cronAuth";
 import { bangkokDay, bangkokHour, channelDue } from "@/lib/alerts";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildDigestText, lineTokenSet, pushLine } from "@/lib/lineDigest";
@@ -58,22 +58,13 @@ async function remindContractExpiry(db: WorkspaceDb, today: string): Promise<num
 
 export const dynamic = "force-dynamic";
 
-function authorized(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  const given = request.headers.get("authorization") ?? "";
-  const expected = `Bearer ${secret}`;
-  return given.length === expected.length && timingSafeEqual(Buffer.from(given), Buffer.from(expected));
-}
-
 // Called by Vercel Cron daily (vercel.json) and hourly by the "LINE digest
 // hourly" GitHub workflow, both with "Authorization: Bearer $CRON_SECRET".
 // Sends every enabled line_channels row that is due this Bangkok hour; with no
 // channels configured it falls back to the single LINE_TO group.
 // ?dry=1 returns the texts without sending.
 export async function GET(request: Request) {
-  if (!process.env.CRON_SECRET) return NextResponse.json({ error: "CRON_SECRET is not set" }, { status: 500 });
-  if (!authorized(request)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!(await cronAuthorized(request))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   try {
     const dry = new URL(request.url).searchParams.get("dry") === "1";

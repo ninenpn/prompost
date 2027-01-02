@@ -6,13 +6,14 @@ import { lineApi } from "./shared";
 
 // Settings → ระบบ: who still has to connect LINE, and messages that failed.
 export function LineTeamStatus() {
-  const [s, setS] = useState<{ linked: string[]; missing: string[]; sent7d: number; failed: { kind: string; error: string; created_at: string }[] } | null>(null);
+  const [s, setS] = useState<{ linked: string[]; missing: string[]; sent7d: number; scheduleRanAt: string | null; failed: { kind: string; error: string; created_at: string }[] } | null>(null);
   useEffect(() => void lineApi<NonNullable<typeof s>>("/api/line/status").then(setS).catch(() => {}), []);
   if (!s) return null;
   return (
     <Card className="space-y-2">
       <h3 className="text-sm font-semibold text-gray-900">แจ้งเตือน LINE ส่วนตัว</h3>
       <p className="text-sm text-gray-600">เชื่อมแล้ว {s.linked.length} คน · ส่งสำเร็จ 7 วันล่าสุด {s.sent7d} ข้อความ</p>
+      <p className="text-xs text-gray-500">ตัวตั้งเวลาส่ง: {s.scheduleRanAt ? `ทำงานล่าสุด ${new Date(s.scheduleRanAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "short", timeStyle: "short" })}` : "ยังไม่เคยทำงาน"}</p>
       {s.missing.length > 0 && <p className="text-xs text-gray-500">ยังไม่เชื่อม: {s.missing.join(", ")} (แต่ละคนกด “เชื่อม LINE” ที่หน้าโปรไฟล์ของตัวเอง)</p>}
       {s.failed.length > 0 && (
         <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">

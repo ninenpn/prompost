@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { caller } from "@/lib/draftsServer";
 import { workspaceDb } from "@/lib/supabase/workspaceDb";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +18,13 @@ export async function GET(request: NextRequest) {
     db.from("line_outbox").select("id", { count: "exact", head: true }).eq("status", "sent").gte("created_at", since),
     db.from("line_outbox").select("kind, error, created_at").eq("status", "failed").gte("created_at", since).order("created_at", { ascending: false }).limit(10),
   ]);
+  const { data: cron } = await createAdminClient().from("cron_key").select("last_used_at").maybeSingle();
   const linked = new Set((links.data ?? []).map((l) => l.staff_id));
   return NextResponse.json({
     linked: (staff.data ?? []).filter((s) => linked.has(s.id)).map((s) => s.name),
     missing: (staff.data ?? []).filter((s) => !linked.has(s.id)).map((s) => s.name),
     sent7d: sent.count ?? 0,
+    scheduleRanAt: cron?.last_used_at ?? null,
     failed: failed.data ?? [],
   });
 }
