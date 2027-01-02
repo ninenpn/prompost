@@ -226,6 +226,16 @@ export async function setClientLifecycle(id: string, lifecycle: NonNullable<Clie
   if (error) throw error;
 }
 
+// many clients at once, one request (the caller keeps the list short enough for a URL)
+export async function setClientsGroup(ids: string[], patch: { lifecycle?: NonNullable<Client["lifecycle"]>; branchId?: string | null }): Promise<void> {
+  if (!ids.length) return;
+  const { error } = await supabase()
+    .from("clients")
+    .update({ ...(patch.lifecycle !== undefined ? { lifecycle: patch.lifecycle } : {}), ...(patch.branchId !== undefined ? { branch_id: patch.branchId } : {}) })
+    .in("id", ids);
+  if (error) throw error;
+}
+
 export async function setClientPhone(id: string, phone: string): Promise<void> {
   const { error } = await supabase().from("clients").update({ phone: phone || null }).eq("id", id);
   if (error) throw error;
